@@ -1,60 +1,56 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <opml version="2.0">
   <head>
-    <title>订阅清单</title>
+    <title>参考订阅清单 · 2026-10-28</title>
   </head>
   <body>
-    <outline text="财新（需订阅账号）" title="财新（需订阅账号）">
-      <outline type="rss" text="财新 - 最新文章" title="财新 - 最新文章" xmlUrl="https://YOUR-RSSHUB-HOST/caixin/latest?fulltext=true&amp;key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="财新 - 观点" title="财新 - 观点" xmlUrl="https://YOUR-RSSHUB-HOST/caixin/channel/opinion?fulltext=true&amp;key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="财新 - 中国改革" title="财新 - 中国改革" xmlUrl="https://YOUR-RSSHUB-HOST/caixin/channel/cnreform?fulltext=true&amp;key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="财新 - 比较" title="财新 - 比较" xmlUrl="https://YOUR-RSSHUB-HOST/caixin/channel/bijiao?fulltext=true&amp;key=YOUR_ACCESS_KEY" />
+    <outline text="财新" title="财新">
+      <outline type="rss" text="《财新周刊》-财新网" title="《财新周刊》-财新网" xmlUrl="https://YOUR-RSSHUB-HOST/caixin/channel/weekly?fulltext=true&amp;key=YOUR_ACCESS_KEY" htmlUrl="https://weekly.caixin.com" />
+      <outline type="rss" text="财新网 - 首页" title="财新网 - 首页" xmlUrl="https://YOUR-RSSHUB-HOST/caixin/article?fulltext=true&amp;key=YOUR_ACCESS_KEY" htmlUrl="https://www.caixin.com" />
     </outline>
-    <outline text="纽约时报（需订阅账号）" title="纽约时报（需订阅账号）">
-      <outline type="rss" text="紐約時報 - 首頁（全文）" title="紐約時報 - 首頁（全文）" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/homepage?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="紐約時報 - 雜誌（全文）" title="紐約時報 - 雜誌（全文）" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/magazine?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="紐約時報 - The Upshot" title="紐約時報 - The Upshot" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/theupshot?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="紐約時報 - DealBook" title="紐約時報 - DealBook" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/dealbook?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="紐約時報 - 視覺調查" title="紐約時報 - 視覺調查" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/visual-investigations?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="紐約時報 - 首頁" title="紐約時報 - 首頁" xmlUrl="https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml" />
-      <outline type="rss" text="紐約時報 - 觀點" title="紐約時報 - 觀點" xmlUrl="https://rss.nytimes.com/services/xml/rss/nyt/Opinion.xml" />
-      <outline type="rss" text="紐約時報 - 藝術" title="紐約時報 - 藝術" xmlUrl="https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml" />
-      <outline type="rss" text="紐約時報 - 雜誌" title="紐約時報 - 雜誌" xmlUrl="https://rss.nytimes.com/services/xml/rss/nyt/Magazine.xml" />
+    <outline text="纽约时报" title="纽约时报">
+      <outline type="rss" text="紐約時報 - 首頁（全文）" title="紐約時報 - 首頁（全文）" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/homepage?key=YOUR_ACCESS_KEY" htmlUrl="https://www.nytimes.com" />
+      <outline type="rss" text="紐約時報 - DealBook" title="紐約時報 - DealBook" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/dealbook?key=YOUR_ACCESS_KEY" htmlUrl="https://www.nytimes.com" />
+      <outline type="rss" text="紐約時報 - The Upshot" title="紐約時報 - The Upshot" xmlUrl="https://YOUR-RSSHUB-HOST/nytimes/fulltext/theupshot?key=YOUR_ACCESS_KEY" htmlUrl="https://www.nytimes.com" />
     </outline>
     <outline text="X / Twitter" title="X / Twitter">
-      <outline type="rss" text="X / Andrej Karpathy" title="X / Andrej Karpathy" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/karpathy?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="X / Andrew Ng" title="X / Andrew Ng" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/AndrewYNg?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="X / Mark Gurman" title="X / Mark Gurman" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/markgurman?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="X / Ming-Chi Kuo" title="X / Ming-Chi Kuo" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/mingchikuo?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="X / Brian Krebs" title="X / Brian Krebs" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/briankrebs?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="X / Laura Shin" title="X / Laura Shin" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/laurashin?key=YOUR_ACCESS_KEY" />
+      <outline type="rss" text="X / Andrej Karpathy" title="X / Andrej Karpathy" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/karpathy?key=YOUR_ACCESS_KEY" htmlUrl="https://x.com/karpathy" />
+      <outline type="rss" text="X / Andrew Ng" title="X / Andrew Ng" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/AndrewYNg?key=YOUR_ACCESS_KEY" htmlUrl="https://x.com/AndrewYNg" />
+      <outline type="rss" text="X / Ming-Chi Kuo" title="X / Ming-Chi Kuo" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/mingchikuo?filter_title=%EF%BC%8C&amp;key=YOUR_ACCESS_KEY" htmlUrl="https://x.com/mingchikuo" />
+      <outline type="rss" text="X / Mark Gurman" title="X / Mark Gurman" xmlUrl="https://YOUR-RSSHUB-HOST/twitter/user/markgurman?key=YOUR_ACCESS_KEY" htmlUrl="https://x.com/markgurman" />
     </outline>
-    <outline text="AI / 科技" title="AI / 科技">
-      <outline type="rss" text="Anthropic Research" title="Anthropic Research" xmlUrl="https://YOUR-RSSHUB-HOST/anthropic/research?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="即刻 - AI探索站" title="即刻 - AI探索站" xmlUrl="https://YOUR-RSSHUB-HOST/jike/topic/63579abb6724cc583b9bba9a?key=YOUR_ACCESS_KEY" />
-      <outline type="rss" text="Latent Space" title="Latent Space" xmlUrl="https://www.latent.space/feed" />
-      <outline type="rss" text="Ben's Bites" title="Ben's Bites" xmlUrl="https://www.bensbites.com/feed" />
-      <outline type="rss" text="Founder Park" title="Founder Park" xmlUrl="https://wechat2rss.bestblogs.dev/feed/f940695505f2be1399d23cc98182297cadf6f90d.xml" />
+    <outline text="科技 / 中文媒体" title="科技 / 中文媒体">
+      <outline type="rss" text="综合报道 | 极客公园" title="综合报道 | 极客公园" xmlUrl="https://YOUR-RSSHUB-HOST/geekpark/179?key=YOUR_ACCESS_KEY" htmlUrl="https://geekpark.net/column/179" />
+      <outline type="rss" text="即刻 - AI探索站" title="即刻 - AI探索站" xmlUrl="https://YOUR-RSSHUB-HOST/jike/topic/63579abb6724cc583b9bba9a?key=YOUR_ACCESS_KEY" htmlUrl="https://m.okjike.com/topics/63579abb6724cc583b9bba9a" />
+      <outline type="rss" text="Founder Park" title="Founder Park" xmlUrl="https://wechat2rss.bestblogs.dev/feed/f940695505f2be1399d23cc98182297cadf6f90d.xml" htmlUrl="https://wechat2rss.bestblogs.dev/feed/f940695505f2be1399d23cc98182297cadf6f90d.xml" />
+      <outline type="rss" text="Claude Dev Blog" title="Claude Dev Blog" xmlUrl="https://claude.dev/rss.xml" htmlUrl="https://claude.dev/" />
+      <outline type="rss" text="Anthropic Research" title="Anthropic Research" xmlUrl="https://YOUR-FEED-HOST/ext/anthropic-research.xml" htmlUrl="https://www.anthropic.com/research" />
+      <outline type="rss" text="AI新浪潮观察 | 极客公园" title="AI新浪潮观察 | 极客公园" xmlUrl="https://YOUR-RSSHUB-HOST/geekpark/304?key=YOUR_ACCESS_KEY" htmlUrl="https://geekpark.net/column/304" />
+      <outline type="rss" text="极客早知道 | 极客公园" title="极客早知道 | 极客公园" xmlUrl="https://YOUR-RSSHUB-HOST/geekpark/74?key=YOUR_ACCESS_KEY" htmlUrl="https://geekpark.net/column/74" />
+      <outline type="rss" text="晚点 - 最新报道" title="晚点 - 最新报道" xmlUrl="https://YOUR-RSSHUB-HOST/latepost?key=YOUR_ACCESS_KEY" htmlUrl="https://www.latepost.com/" />
+      <outline type="rss" text="端傳媒" title="端傳媒" xmlUrl="https://YOUR-RSSHUB-HOST/theinitium/channel/latest/zh-hant?key=YOUR_ACCESS_KEY" htmlUrl="https://theinitium.com/latest/" />
+      <outline type="rss" text="南方周末-热门文章" title="南方周末-热门文章" xmlUrl="https://YOUR-RSSHUB-HOST/infzm/hot?key=YOUR_ACCESS_KEY" htmlUrl="https://www.infzm.com/" />
     </outline>
-    <outline text="评论 / 长文" title="评论 / 长文">
-      <outline type="rss" text="Sinocism" title="Sinocism" xmlUrl="https://sinocism.com/feed" />
-      <outline type="rss" text="The Diff" title="The Diff" xmlUrl="https://www.thediff.co/archive/rss/" />
-      <outline type="rss" text="Essays - Benedict Evans" title="Essays - Benedict Evans" xmlUrl="https://www.ben-evans.com/benedictevans?format=rss" />
-      <outline type="rss" text="Works in Progress" title="Works in Progress" xmlUrl="https://www.worksinprogress.co/rss.xml" />
-      <outline type="rss" text="Money Stuff" title="Money Stuff" xmlUrl="https://YOUR-NEWSLETTER-WORKER.workers.dev/feed/moneystuff.xml?token=YOUR_TOKEN" />
+    <outline text="评论 / Newsletter" title="评论 / Newsletter">
       <outline type="rss" text="Benedict's Newsletter" title="Benedict's Newsletter" xmlUrl="https://YOUR-NEWSLETTER-WORKER.workers.dev/feed/benedict.xml?token=YOUR_TOKEN" />
+      <outline type="rss" text="Essays - Benedict Evans" title="Essays - Benedict Evans" xmlUrl="https://www.ben-evans.com/benedictevans?format=rss" htmlUrl="https://www.ben-evans.com/benedictevans/" />
+      <outline type="rss" text="Sinocism" title="Sinocism" xmlUrl="https://YOUR-FEED-HOST/ext/sinocism.xml" htmlUrl="https://sinocism.com" />
+      <outline type="rss" text="The Diff" title="The Diff" xmlUrl="https://YOUR-FEED-HOST/ext/thediff.xml" htmlUrl="https://www.thediff.co/" />
+      <outline type="rss" text="Money Stuff" title="Money Stuff" xmlUrl="https://YOUR-NEWSLETTER-WORKER.workers.dev/feed/moneystuff.xml?token=YOUR_TOKEN" />
+    </outline>
+    <outline text="长文阅读" title="长文阅读">
+      <outline type="rss" text="Stratechery" title="Stratechery" xmlUrl="https://stratechery.com/feed/" htmlUrl="https://stratechery.com" />
+      <outline type="rss" text="Works in Progress" title="Works in Progress" xmlUrl="https://www.worksinprogress.co/rss.xml" htmlUrl="https://worksinprogress.co/" />
+      <outline type="rss" text="Construction Physics" title="Construction Physics" xmlUrl="https://www.construction-physics.com/feed" htmlUrl="https://www.construction-physics.com" />
+      <outline type="rss" text="Experimental History" title="Experimental History" xmlUrl="https://www.experimental-history.com/feed" htmlUrl="https://www.experimental-history.com" />
+      <outline type="rss" text="Astral Codex Ten" title="Astral Codex Ten" xmlUrl="https://www.astralcodexten.com/feed" htmlUrl="https://www.astralcodexten.com" />
+      <outline type="rss" text="Noahpinion" title="Noahpinion" xmlUrl="https://www.noahpinion.blog/feed" htmlUrl="https://www.noahpinion.blog" />
+      <outline type="rss" text="Marginal Revolution" title="Marginal Revolution" xmlUrl="https://marginalrevolution.com/feed" htmlUrl="https://marginalrevolution.com/" />
+      <outline type="rss" text="Asterisk Magazine" title="Asterisk Magazine" xmlUrl="https://asteriskmag.com/feed" htmlUrl="https://asteriskmag.com" />
+      <outline type="rss" text="ChinaTalk" title="ChinaTalk" xmlUrl="https://www.chinatalk.media/feed" htmlUrl="https://www.chinatalk.media" />
     </outline>
     <outline text="论坛" title="论坛">
-      <outline type="rss" text="前沿快讯 - LINUX DO" title="前沿快讯 - LINUX DO" xmlUrl="https://linux.do/c/news/34.rss" />
-    </outline>
-    <outline text="自建全文侧车" title="自建全文侧车">
-      <outline type="rss" text="Anthropic Research" title="Anthropic Research" xmlUrl="https://YOUR-FEED-HOST/ext/anthropic-research.xml" />
-      <outline type="rss" text="Anthropic News" title="Anthropic News" xmlUrl="https://YOUR-FEED-HOST/ext/anthropic-news.xml" />
-      <outline type="rss" text="Anthropic Engineering" title="Anthropic Engineering" xmlUrl="https://YOUR-FEED-HOST/ext/anthropic-engineering.xml" />
-      <outline type="rss" text="Claude Blog" title="Claude Blog" xmlUrl="https://YOUR-FEED-HOST/ext/claude-blog.xml" />
-      <outline type="rss" text="The Diff 全文（需会员）" title="The Diff 全文（需会员）" xmlUrl="https://YOUR-FEED-HOST/ext/thediff.xml" />
-      <outline type="rss" text="Sinocism 全文（需会员）" title="Sinocism 全文（需会员）" xmlUrl="https://YOUR-FEED-HOST/ext/sinocism.xml" />
-      <outline type="rss" text="X / Laura Shin（侧车）" title="X / Laura Shin（侧车）" xmlUrl="https://YOUR-FEED-HOST/ext/laurashin.xml" />
+      <outline type="rss" text="前沿快讯 - LINUX DO" title="前沿快讯 - LINUX DO" xmlUrl="https://YOUR-FEED-HOST/ext/linuxdo.rss" htmlUrl="https://linux.do/c/news/34" />
     </outline>
   </body>
 </opml>

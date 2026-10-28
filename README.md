@@ -8,13 +8,11 @@
 
 自用的一套RSS系统，包括[订阅列表](subscriptions.md)、[爬取](#爬取)、[翻译](#翻译)、[存储](#存储)、[补丁](#补丁)。
 
-可以按自己的来源和账号部署整套系统，也可以只取订阅清单、路由或某个模块使用。RSSHub、RSSBox、Redis、Nginx 通过源码构建或容器组合使用，本库提供自写路由、全文侧车、补丁及部署维护工具。
+可以按自己的来源和账号部署整套系统，也可以只取订阅清单、路由或某个模块使用。
 
 ## 订阅列表
 
-[参考订阅清单](subscriptions.md)按来源分类说明路由和用途；[feeds.opml](feeds.opml)提供 38 条参考订阅，包含官方源、RSSHub 路由、邮件 Newsletter 和自建全文侧车。
-
-官方 RSS 可以直接使用。`YOUR-*` 是占位符，需要替换成自己的服务地址、访问密钥和邮件订阅令牌；付费来源使用自己的有效订阅账号。OPML 不包含作者的私人订阅地址。替换后可以导入阅读器，或用 [OPML 导入工具](deploy/rss-stack/import_opml.py)加入 RSSBox；默认预览，显式指定后才写入。
+[参考订阅清单](subscriptions.md)收录 34 个资讯源，逐一介绍内容方向、作者或团队背景，并列出路由或地址。[feeds.opml](feeds.opml)与清单同步，依据 2026-10-28 更新的 Reeder 导出整理。
 
 ## 爬取
 
@@ -64,7 +62,7 @@ docker compose config --quiet
 docker compose up -d
 ```
 
-## 凭据如何获取、放在哪里
+## 凭据
 
 首次只需生成两个独立随机密钥；其他账号凭据按自己启用的模块提供。`.env` 的路径是 `deploy/rss-stack/.env`，从 [.env.example](deploy/rss-stack/.env.example)复制，权限设为 `600`。
 

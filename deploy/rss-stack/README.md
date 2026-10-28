@@ -55,6 +55,8 @@ docker compose exec -T -e RSS_IMPORT_APPLY=1 rssbox python manage.py shell < imp
 
 如需通过内网抓 RSSHub，可使用 `http://rsshub:1200`。侧车地址在容器内用 `http://feed-proxy/ext/<name>.xml`；阅读器中用自己的 HTTPS 主机。
 
+当前参考清单为 34 个去重来源。`claude.dev` 的开发者博客独立于本库已有的 `claude.com` 产品博客；清单使用前者原生 `rss.xml`，不会自动获得全文。Works in Progress、Asterisk 等长文源也可能只提供摘要；本库尚未同步 `reading-list` 与 `claude-dev` 全文抓取模块，详见[更新检查](../../docs/update-review-2026-10-28.md)。
+
 ## 4. 翻译
 
 在 RSSBox 管理界面配置自己的兼容模型接口、密钥和模型，再按订阅开启标题或正文翻译。默认不自动选择其他付费供应商；需要备用模型时，显式填写本机数据库中创建的 Agent ID。
