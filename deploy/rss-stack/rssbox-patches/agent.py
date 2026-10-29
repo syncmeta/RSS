@@ -16,7 +16,7 @@ import deepl
 import json
 from urllib import request, parse
 from core.tasks.task_manager import task_manager
-from utils.translation_integrity import translation_error, MEDIA_INSTRUCTIONS
+from utils.translation_integrity import translation_error, MEDIA_INSTRUCTIONS, html_fragment
 
 logger = logging.getLogger(__name__)
 
@@ -653,7 +653,7 @@ class OpenAIAgent(Agent):
                     )
                     if not result.get("text"):
                         raise ValueError("A translation chunk failed; refusing partial article")
-                    translated_chunks.append(result["text"])
+                    translated_chunks.append(html_fragment(result["text"]) if _translation_guard else result["text"])
                     tokens += result["tokens"]
 
                 # 按块边界切的，拼回去不加空格
@@ -717,7 +717,7 @@ class OpenAIAgent(Agent):
                 else None
             )
             if content and finish_reason == "stop":
-                result_text = content
+                result_text = html_fragment(content) if _translation_guard else content
                 if _translation_guard:
                     error = translation_error(text, result_text)
                     if error:
@@ -753,7 +753,7 @@ class OpenAIAgent(Agent):
                     **kwargs,
                 )
                 if str(fallback_result.get("text") or "").strip():
-                    result_text = fallback_result["text"]
+                    result_text = html_fragment(fallback_result["text"]) if _translation_guard else fallback_result["text"]
                     tokens += fallback_result.get("tokens", 0)
 
         if not _is_chunk and log_updated:

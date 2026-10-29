@@ -7,7 +7,7 @@ import newspaper
 from core.models import Feed, Entry, Agent
 from utils import text_handler
 from core.tasks.utils import auto_retry
-from utils.translation_integrity import protect_media, restore_media, translation_error
+from utils.translation_integrity import protect_media, restore_media, translation_error, html_fragment
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +125,7 @@ def translate_feed(feed: Feed, target_field: str = "title"):
                         "translated_title",
                         "translated_content",
                         "original_content",
+                        "updated",
                     ],
                 )
                 entries_to_save = []
@@ -149,7 +150,7 @@ def translate_feed(feed: Feed, target_field: str = "title"):
     if entries_to_save:
         Entry.objects.bulk_update(
             entries_to_save,
-            fields=["translated_title", "translated_content", "original_content"],
+            fields=["translated_title", "translated_content", "original_content", "updated"],
         )
         del entries_to_save
 
@@ -207,12 +208,18 @@ def _translate_entry_content(
     total_tokens = 0
     total_characters = 0
 
+    if entry.translated_content:
+        fragment = html_fragment(entry.translated_content)
+        if fragment != entry.translated_content:
+            entry.translated_content = fragment
+            entry.updated = timezone.now()
+
     # Check if content needs translation
     if entry.translated_content:
         return {"tokens": 0, "characters": 0}
 
     # Parse HTML with explicit cleanup
-    soup = BeautifulSoup(entry.original_content, "lxml")
+    soup = BeautifulSoup(html_fragment(entry.original_content), "lxml")
 
     # Add notranslate class to elements that shouldn't be translated
     for element in soup.find_all(string=True):
@@ -224,7 +231,7 @@ def _translate_entry_content(
                 {"class": parent.get("class", []) + ["notranslate"], "translate": "no"}
             )
 
-    processed_html, protected_media = protect_media(str(soup))
+    processed_html, protected_media = protect_media(html_fragment(str(soup)))
 
     # Explicitly clean up BeautifulSoup object
     del soup
@@ -243,12 +250,15 @@ def _translate_entry_content(
     )
 
     translated_content = (result or {}).get("text")
+    if translated_content:
+        translated_content = html_fragment(translated_content)
     error = translation_error(processed_html, translated_content)
     if error:
         raise ValueError(f"Translation rejected for entry {entry.pk}: {error}")
     translated_content = restore_media(translated_content, protected_media)
     logger.info(f"Translated content: {translated_content[:100]}")
     entry.translated_content = translated_content if translated_content else None
+    entry.updated = timezone.now()
     total_tokens = result.get("tokens", 0)
     total_characters = result.get("characters", 0)
 

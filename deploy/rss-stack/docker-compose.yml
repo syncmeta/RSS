@@ -47,6 +47,7 @@ services:
       - ./rssbox-patches/fetch_feeds.py:/app/core/tasks/fetch_feeds.py:ro
       - ./rssbox-patches/agent.py:/app/core/models/agent.py:ro
       - ./rssbox-patches/translation_integrity.py:/app/utils/translation_integrity.py:ro
+      - ./rssbox-patches/cache.py:/app/core/cache.py:ro
       #  translate_feeds.py 翻译成功后把 translation_status 置回 True
       #                 （上游把这行注释掉了，导致译好的 feed 一直输出空）
       - ./rssbox-patches/translate_feeds.py:/app/core/tasks/translate_feeds.py:ro

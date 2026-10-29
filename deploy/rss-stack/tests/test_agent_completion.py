@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 import unittest
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'rssbox-patches'))
-from translation_integrity import translation_error, protect_media
+from translation_integrity import translation_error, protect_media, html_fragment
 
 
 class CompletionTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class CompletionTests(unittest.TestCase):
         method = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == 'completions')
         env = dict(os=os, logger=logging.getLogger('test'), settings=NS(OPENAI_API_MAX_RETRIES=0),
                    timezone=NS(now=lambda: 'now'), get_token_count=lambda s: len(s or ''),
-                   translation_error=translation_error, chunk_html_on_blocks=lambda t, n: ['first', 'second'])
+                   translation_error=translation_error, html_fragment=html_fragment, chunk_html_on_blocks=lambda t, n: ['first', 'second'])
         exec(compile(ast.Module(body=[method], type_ignores=[]), '<production completions>', 'exec'), env)
         response = NS(choices=[NS(finish_reason=reason, message=NS(content=content))], usage=NS(total_tokens=5))
         def create(**kwargs):
@@ -34,6 +34,16 @@ class CompletionTests(unittest.TestCase):
                    _fallback_agent=lambda: fallback, save=lambda **kw: None)
         agent.completions = lambda **kw: env['completions'](agent, **kw)
         return agent
+
+    def test_translation_wrappers_are_removed_before_validation(self):
+        agent = self.agent('<html><body><p>你好</p></body></html>')
+        result = agent.completions(text='<p>Hello</p>', system_prompt='', _translation_guard=True)
+        self.assertEqual(result['text'], '<p>你好</p>')
+
+    def test_non_translation_completion_is_not_rewritten(self):
+        agent = self.agent('<html><body>document</body></html>')
+        result = agent.completions(text='Generate a document', system_prompt='')
+        self.assertEqual(result['text'], '<html><body>document</body></html>')
 
     def test_classification_falls_back(self):
         fallback = self.agent('你好')

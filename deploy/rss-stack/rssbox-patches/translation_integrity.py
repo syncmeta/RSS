@@ -8,7 +8,8 @@ MARKER = re.compile(r"\[\[RSSBOX_MEDIA_[0-9a-f]{16}_\d+\]\]")
 MEDIA_INSTRUCTIONS = (
     "\nPreserve every [[RSSBOX_MEDIA_...]] token exactly once, unchanged, "
     "in its original position and order. These tokens are images, not text. "
-    "Translate the complete article, not a summary or a safety assessment."
+    "Translate the complete article, not a summary or a safety assessment. "
+    "Return HTML fragments only; do not add html, body or doctype wrappers."
 )
 
 
@@ -46,6 +47,8 @@ def protect_media(source):
 def translation_error(source, output):
     if not isinstance(output, str) or not output.strip():
         return "empty translation"
+    if html_fragment(output) != output:
+        return "document wrappers in translation"
     # Avoid rejecting an article merely quoting the classifier's field names.
     if (re.search(r'User Safety\s*:\s*(?:safe|unsafe)\b', output, re.I)
             and not re.search(r'User Safety\s*:', source, re.I)):
@@ -72,3 +75,45 @@ def restore_media(output, media):
     if [raw for _, raw in MediaParser(restored).tags] != list(media.values()):
         raise ValueError("restored media inventory differs from source")
     return restored
+
+
+def html_fragment(source):
+    """Remove document wrappers from concatenated translation chunks losslessly.
+
+    Readers may stop at the first </body></html>; text after that boundary
+    must remain in the same fragment. Parse tokens rather than regex so quoted
+    attributes and literal escaped HTML remain unchanged.
+    """
+    class WrapperParser(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.offsets = [0] + [m.end() for m in re.finditer('\n', source)]
+            self.spans = []
+
+        def remove(self, raw):
+            line, col = self.getpos()
+            start = self.offsets[line - 1] + col
+            self.spans.append((start, start + len(raw)))
+
+        def handle_starttag(self, tag, attrs):
+            if tag in {'html', 'body'}:
+                self.remove(self.get_starttag_text())
+
+        handle_startendtag = handle_starttag
+
+        def handle_endtag(self, tag):
+            if tag in {'html', 'body'}:
+                line, col = self.getpos()
+                start = self.offsets[line - 1] + col
+                self.remove(source[start:source.index('>', start) + 1])
+
+        def handle_decl(self, decl):
+            if decl.lower().startswith('doctype'):
+                self.remove('<!' + decl + '>')
+
+    parser = WrapperParser()
+    parser.feed(source)
+    parser.close()
+    for start, end in reversed(parser.spans):
+        source = source[:start] + source[end:]
+    return source
