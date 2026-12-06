@@ -1,0 +1,28 @@
+{
+  "name": "personal-sync-candidate",
+  "main": "scheduler.mjs",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "triggers": {"crons": []},
+  "logpush": false,
+  "observability": {"enabled": false},
+  "limits": {"cpu_ms": 10},
+  "vars": {
+    "SCHEDULE_ENABLED": "no",
+    "TASK_ROLE": "fetch",
+    "FETCH_INTERVAL_HOURS": "4",
+    "DAILY_JOB_LIMIT": "426",
+    "MAX_UNARCHIVED_OBJECTS": "100",
+    "BACKUP_START_UTC_HOUR": "2",
+    "COS_PERSISTENT_AUTH_APPROVED": "no",
+    "COS_PRIVATE_VERIFIED": "no",
+    "COS_VERSIONING_DISABLED_VERIFIED": "no",
+    "COS_ACTIVE_SLOT": "A"
+  },
+  "d1_databases": [{"binding": "STATE", "database_name": "personal-sync-local-only", "database_id": "00000000-0000-4000-8000-000000000000", "remote": false}],
+  "r2_buckets": [{"binding": "ATOMS", "bucket_name": "personal-sync-local-only", "remote": false}],
+  "dev": {"ip": "127.0.0.1", "port": 8799}
+}

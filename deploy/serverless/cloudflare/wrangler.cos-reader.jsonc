@@ -1,0 +1,14 @@
+{
+  "name": "personal-rss-cos-reader",
+  "main": "cos-reader-worker.mjs",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {"enabled": false},
+  "logpush": false,
+  "vars": {
+    "COS_PRIVATE_VERIFIED": "no",
+    "COS_VERSIONING_DISABLED_VERIFIED": "no"
+  }
+}

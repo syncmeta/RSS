@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';import {Pipeline,hash} from './pipeline.mjs';import {mockCos} from './mock-cos.mjs';import {backupToCos,restoreFromCos} from './cos-backup.mjs';
+test('sealed COS manifest restores isolated DB/cache; damaged data cannot overwrite target',async()=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({name:'offline-cos-recovery',host:'127.0.0.1',modules:true,script:'export default {fetch(){return new Response(null,{status:404})}}',compatibilityDate:'2026-12-05',d1Databases:{DB_A:'source',DB_B:'restore'},r2Buckets:{R2_A:'source',R2_B:'restore'},telemetry:{enabled:false}}));
+ try{const schema=await readFile(new URL('./schema.sql',import.meta.url),'utf8'),a=await mf.getD1Database('DB_A'),b=await mf.getD1Database('DB_B');await a.exec(schema);await b.exec(schema);
+ const token='s'.repeat(43),handle='a'.repeat(32),tokenHash=await hash(token),body='<feed xmlns="http://www.w3.org/2005/Atom"><id>urn:synthetic</id><updated>2026-12-05T00:00:00Z</updated><entry><id>urn:stable:1</id><title>Original with synthetic translation</title><updated>2026-12-05T00:00:00Z</updated><content>Original / 模拟译文</content></entry></feed>';
+ const source=new Pipeline(a,await mf.getR2Bucket('R2_A'),{fetchSource:async()=>new Response(body)}),target=new Pipeline(b,await mf.getR2Bucket('R2_B'));await source.addFeed(handle,'codex-public-atom',tokenHash);await source.schedule(handle);assert.ok((await source.runOne()).entries);
+ const m=mockCos(),backup=await backupToCos(source,m.archive);assert.ok(backup.chunks>0);m.setCorrupt(true);await assert.rejects(restoreFromCos(target,m.archive,backup.key,{[handle]:tokenHash}),/integrity/);assert.equal((await target.sql('SELECT count(*) AS n FROM dp_feed'))[0].n,0);m.setCorrupt(false);
+ const counts=await restoreFromCos(target,m.archive,backup.key,{[handle]:tokenHash});assert.equal(counts.items,1);assert.equal(await (await target.read(new Request('https://local.invalid/'+handle+'/'+token))).text(),body);await assert.rejects(restoreFromCos(target,m.archive,backup.key,{[handle]:tokenHash}),/restore-target-not-empty/);
+ console.log(JSON.stringify({offline_cos_manifest_restore:true,stable_id_and_bilingual_bytes:true,corrupt_restore_zero_feed_writes:true,existing_target_preserved:true,real_cos_requests:0}));
+ }finally{await mf.dispose();}
+});

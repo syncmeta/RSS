@@ -1,90 +1,26 @@
 # RSS
 
-快速开始 - 复制这段话给Agent来部署：
+一套自托管的资讯订阅系统。Cloudflare 负责抓取、翻译和归档，Reeder 从腾讯云广州 COS 直接读取 Atom。
 
-```text
-参考这个部署：https://github.com/syncmeta/RSS
-```
+- [部署 Cloudflare 和 COS](deploy/serverless/README.md)
+- [38 个参考订阅](subscriptions.md)
+- [OPML 模板](feeds.opml)
+- [配置与凭据](docs/credentials.md)
 
-自用的一套RSS系统，包括[订阅列表](subscriptions.md)、[爬取](#爬取)、[翻译](#翻译)、[存储](#存储)、[补丁](#补丁)。
+## 现在的架构
 
-可以按自己的来源和账号部署整套系统，也可以只取订阅清单、路由或某个模块使用。
+| 环节 | 实现 |
+| --- | --- |
+| 抓取 | Cloudflare Workers 和 Durable Objects 定时读取原站、内部 RSSHub 或自用邮件订阅。日常对每个源约每四小时检查一次。 |
+| 翻译 | 按源配置原文或译文。外语源的译文通过校验并归档后发布，保留正文中的标题、链接、图片和列表。 |
+| 状态和备份 | D1 保存队列和索引。文章正文、译文及快照以内容哈希保存在 Cloudflare R2 和广州 COS。 |
+| 图片 | 图片校验并按内容去重后存入 COS。成品 Atom 引用已保存的图片，未取得的图片沿用原地址。 |
+| 阅读 | 阅读域名直接绑定 COS。每个订阅用独立的随机路径发布 Atom。Reeder 导入部署时生成的私有 OPML。 |
 
-## 订阅列表
+[OPML 模板](feeds.opml)列出当前 38 个源和官网，订阅地址是占位值。搭建时可先选几个源验证，再生成自己的订阅地址。
 
-[参考订阅清单](subscriptions.md)收录 34 个资讯源，逐一介绍内容方向、作者或团队背景，并列出路由或地址。[feeds.opml](feeds.opml)与清单同步，依据 2026-10-28 更新的 Reeder 导出整理。
+## 部署和版本记录
 
-## 爬取
+新版代码在 [deploy/serverless](deploy/serverless/)。部署指南包含 D1、R2、COS 和 Worker 配置示例，第一轮可以只抓取和发布一条原文源。
 
-- [RSSHub 自写路由](deploy/rsshub-custom-routes/)：财新、纽约时报等来源；[构建脚本](scripts/build-rsshub.sh)把路由和补丁装进 RSSHub 镜像。
-- [公共来源侧车](deploy/rss-stack/public-proxies/proxy.py)：Anthropic Research、X / Laura Shin。
-- [Anthropic News / Engineering](deploy/rss-stack/anthropic-sections/proxy.py)与 [Claude Blog](deploy/rss-stack/claude-blog/proxy.py)：独立抓取并输出 RSS。
-- [Sinocism](deploy/rss-stack/sinocism-proxy/proxy.py)与 [The Diff](deploy/rss-stack/thediff-proxy/proxy.py)：使用自己的会员 Cookie 获取全文。
-- [邮件转 RSS](newsletter-rss/README.md)：Cloudflare Worker 收信、KV 保存内容、按邮箱输出 Newsletter RSS。
-- [Truth Social 路由](lib/routes/truthsocial/)与 [curl 抓取侧车](deploy/rss-stack/docker-compose.yml)：补充特定来源。
-
-## 翻译
-
-[RSSBox 翻译补丁](deploy/rss-stack/rssbox-patches/agent.py)提供长文分段、完整性检查和可配置的备用模型处理；[图片保护模块](deploy/rss-stack/rssbox-patches/translation_integrity.py)保留 HTML 图片及其顺序，拒绝残缺译文。
-
-在 RSSBox 管理界面配置自己的模型接口、API Key 和模型，再为订阅开启标题或正文翻译。凭据保存在自己的 RSSBox 数据库中。未配置翻译时仍可使用原文订阅。[翻译配置步骤](deploy/rss-stack/README.md#4-翻译) · [模型凭据放置位置](docs/credentials.md#模型接口与可选适配器)。
-
-## 存储
-
-[Compose 配置](deploy/rss-stack/docker-compose.yml)用 `rssbox-data` 卷保存 RSSBox 的 SQLite 数据库、订阅、文章、译文及模型配置，`redis-data` 保存 Redis 数据，`ext-feeds` 保存侧车生成的 Feed 和全文缓存。默认 Compose 项目名为 `rss`，实际卷名带 `rss_` 前缀。
-
-[备份与恢复工具](deploy/rss-stack/backup/README.md)可保存一致性数据库快照、私有配置、全文缓存与精确镜像；[历史合并工具](deploy/rss-stack/merge_rss_history.py)用于离线数据库副本。邮件 Newsletter 单独保存在自己的 Cloudflare KV 中，不在上述 Docker 备份范围内。普通停止用 `docker compose down`；`down -v` 会删除卷。
-
-## 补丁
-
-[补丁目录](deploy/rss-stack/rssbox-patches/)保留修改后的文件及 `.orig` 上游原件，便于比对升级：
-
-- [抓取修复](deploy/rss-stack/rssbox-patches/fetch_feeds.py)：保留原文 HTML，处理状态码、ETag 等抓取问题。
-- [翻译执行](deploy/rss-stack/rssbox-patches/translate_feeds.py)：管理译文保存与订阅可见状态。
-- [串行更新](deploy/rss-stack/rssbox-patches/serial_feed_updater.py)和 [定时配置](deploy/rss-stack/rssbox-patches/rt_cron)：不同更新频率共用锁，减少并发占用。
-- [RSSHub 修改补丁](deploy/rsshub-custom-routes/fork-vs-upstream.patch)：与自写路由一起应用到指定的上游源码。
-
-[踩坑记录](notes.md) · [测试目录](deploy/rss-stack/tests/) · [许可证与上游来源](NOTICE.md)。根目录 MIT 不覆盖所有模块，RSSHub 路由和 RSSBox 衍生代码分别保留相应许可。
-
-## 部署
-
-完整步骤见 [部署说明](deploy/rss-stack/README.md)。需要 Git、Docker、Compose v2；RSSHub 源码构建需要额外内存和磁盘，可在同架构机器构建后传镜像。默认所有宿主机端口仅监听本机，远程管理走 SSH，阅读域名可选接自己的 HTTPS 反向代理或 Cloudflare Tunnel。
-
-```sh
-git clone https://github.com/syncmeta/RSS.git rss-public
-cd rss-public
-./scripts/build-rsshub.sh
-cd deploy/rss-stack
-cp .env.example .env
-chmod 600 .env
-# 按下方凭据说明填写自己的配置；替换两个 CHANGE_ME 随机密钥。
-docker compose config --quiet
-docker compose up -d
-```
-
-## 凭据
-
-首次只需生成两个独立随机密钥；其他账号凭据按自己启用的模块提供。`.env` 的路径是 `deploy/rss-stack/.env`，从 [.env.example](deploy/rss-stack/.env.example)复制，权限设为 `600`。
-
-| 凭据 | 获取方式 | 放置位置 |
-| --- | --- | --- |
-| `RSSBOX_SECRET_KEY` | 本机运行一次 `openssl rand -hex 32` | `.env` |
-| `RSSHUB_ACCESS_KEY` | 再独立生成一次，供自己的 RSSHub URL 使用 | `.env` |
-| 会员网站 Cookie | 自己登录已订阅的网站，从浏览器开发者工具取当前请求所需 Cookie | `.env` 对应来源字段 |
-| 模型 API Key | 自己所选模型服务商的账号控制台 | RSSBox 管理界面的模型配置，随数据库持久化 |
-| `TUNNEL_TOKEN`（可选） | 自己的 Cloudflare Tunnel 连接器安装步骤 | `.env` |
-| Worker `FEED_TOKEN`（可选模块） | 自己生成独立随机令牌，用 Wrangler secret 写入 | Cloudflare Worker secret；本地调试可用忽略的 `.dev.vars` |
-| KV namespace ID | 自己创建的 Cloudflare KV namespace | `newsletter-rss/wrangler.jsonc`；它是资源标识，不是访问密钥 |
-| 可选适配器授权文件 | 运行本库适配器的显式授权流程，且账号和客户端须支持相应权限 | `deploy/rss-stack/chatgpt-plan-private/credentials.json` |
-
-Cookie 的具体字段、格式、获取步骤、失效更新，以及 `.env`、模型数据库、邮件令牌和备份的对应关系，见 [凭据配置说明](docs/credentials.md)。不要把真实 Cookie、密钥、带令牌的订阅链接发到 Issue、提交 Git 或贴进 Agent 对话；由自己在本地文件或服务管理界面填写。
-
-## 验证与适用范围
-
-```sh
-python3.12 -m venv .venv
-.venv/bin/pip install -r requirements-test.txt
-.venv/bin/python -m unittest discover -s deploy/rss-stack/tests -v
-```
-
-测试覆盖本库的补丁与适配逻辑；完整运行还需在自己的部署环境验证网站、Cookie、模型接口和容器。来源可能改版或失效；RSSBox 当前引用 `latest`，升级前需复核补丁。公开仓库不包含作者的账号凭据、数据库、文章缓存、备份或私有开发历史。
+[Docker 和 RSSBox 部署](deploy/rss-stack/README.md)、[早期踩坑记录](notes.md)和[邮件 RSS Worker](newsletter-rss/README.md)保留为独立参考。许可按模块列在 [NOTICE](NOTICE.md)。

@@ -1,0 +1,8 @@
+{
+  "version": "2.0",
+  "statement": [{
+    "effect": "allow",
+    "action": ["cos:GetObject"],
+    "resource": ["qcs::cos:ap-guangzhou:uid/${APPID}:${DEDICATED_BUCKET}/${OPAQUE_PREFIX}/o/*"]
+  }]
+}

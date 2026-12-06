@@ -2,7 +2,7 @@
 
 Docker Compose 组合 RSSHub、RSSBox、Redis、Nginx 与抓取侧车。管理界面默认只监听本机，所有持久化数据保存在 Docker 卷中。以下命令在一台安装了 Docker 和 Compose v2 的 Linux 主机执行；RSSHub 构建需要较多内存，可在另一台同架构机器构建后传送镜像。
 
-凭据的获取方式、变量格式与存放位置见 [凭据配置说明](../../docs/credentials.md)。
+凭据的获取方式、变量格式与存放位置见 [凭据配置说明](../../docs/legacy-credentials.md)。
 
 部署前确认目标机器的系统、CPU 架构、Docker/Compose 版本、可用内存、磁盘和端口。已有容器、数据库或命名卷时先备份，再确定复用或迁移方式；Compose 项目名会影响卷名。按需要选择来源、翻译和邮件模块，具体实现与参数以本仓库代码及各服务当前的上游文档为准。
 

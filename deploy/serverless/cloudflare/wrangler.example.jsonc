@@ -1,0 +1,52 @@
+{
+  "name": "rss-processor",
+  "main": "alarm-worker.mjs",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/2 * * * *", "* * * * *"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "SCHEDULE_ALARM", "class_name": "PersonalRssAlarm" },
+      { "name": "SIWC_SESSION", "class_name": "SiwcSession" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PersonalRssAlarm"] },
+    { "tag": "v2", "new_sqlite_classes": ["SiwcSession"] }
+  ],
+  "workflows": [
+    { "name": "rss-refresh", "binding": "RSS_REFRESH", "class_name": "FeedRefresh" }
+  ],
+  "d1_databases": [
+    { "binding": "STATE", "database_name": "rss-state", "database_id": "00000000-0000-4000-8000-000000000000" }
+  ],
+  "r2_buckets": [{ "binding": "ATOMS", "bucket_name": "rss-archive-staging" }],
+  "vars": {
+    "SCHEDULE_ENABLED": "no",
+    "COS_PUBLISH_ENABLED": "no",
+    "COS_APPID": "1234567890",
+    "COS_BUCKET": "rss-example-1234567890",
+    "COS_PREFIX": "replacewithhex01/",
+    "COS_PUBLIC_ORIGIN": "https://feeds.example.com",
+    "COS_ACTIVE_SLOT": "A",
+    "COS_SCOPE_SHA256": "",
+    "COS_PERSISTENT_AUTH_APPROVED": "no",
+    "COS_PRIVATE_VERIFIED": "no",
+    "COS_VERSIONING_DISABLED_VERIFIED": "no",
+    "FETCH_INTERVAL_HOURS": "4",
+    "MEDIA_ENABLED": "no",
+    "TRANSLATION_ENABLED": "no",
+    "SIWC_ENABLED": "no",
+    "SIWC_TRANSLATION_LOCALE": "zh-Hant",
+    "RSSHUB_ROUTES": {},
+    "PUBLISHER_SOURCES": {
+      "publisher-new-yorker": {
+        "title": "纽约客",
+        "url": "https://www.newyorker.com/feed/everything"
+      }
+    },
+    "PUBLISH_SOURCES": { "publisher-new-yorker": "original" }
+  }
+}

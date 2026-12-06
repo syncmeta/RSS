@@ -1,0 +1,17 @@
+{
+  "name": "personal-rss-orchestrator-local",
+  "main": "alarm-worker.mjs",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {"crons": []},
+  "durable_objects": {"bindings": [{"name": "SCHEDULE_ALARM", "class_name": "PersonalRssAlarm"}, {"name": "SIWC_SESSION", "class_name": "SiwcSession"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["PersonalRssAlarm"]}, {"tag": "v2", "new_sqlite_classes": ["SiwcSession"]}],
+  "observability": {"enabled": false},
+  "logpush": false,
+  "vars": {"SCHEDULE_ENABLED": "no", "TRANSLATION_ENABLED": "no", "SIWC_ENABLED": "no", "RSSHUB_ROUTES": {}},
+  "d1_databases": [{"binding": "STATE", "database_name": "local-orchestrator", "database_id": "00000000-0000-4000-8000-000000000000", "remote": false}],
+  "r2_buckets": [{"binding": "ATOMS", "bucket_name": "local-orchestrator", "remote": false}],
+  "dev": {"ip": "127.0.0.1"}
+}

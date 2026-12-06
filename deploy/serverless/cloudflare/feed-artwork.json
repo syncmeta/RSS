@@ -1,0 +1,154 @@
+{
+  "hub-andrewng": {
+    "homepage": "https://x.com/AndrewYNg",
+    "title": "Andrew Ng"
+  },
+  "hub-anthropic-research": {
+    "homepage": "https://www.anthropic.com/research",
+    "title": "Anthropic Research"
+  },
+  "hub-caixin-home": {
+    "homepage": "https://www.caixin.com/",
+    "title": "财新网"
+  },
+  "hub-caixin-weekly": {
+    "homepage": "https://weekly.caixin.com/",
+    "title": "财新周刊"
+  },
+  "hub-infzm-hot": {
+    "homepage": "https://www.infzm.com/",
+    "title": "南方周末"
+  },
+  "hub-initium": {
+    "homepage": "https://theinitium.com/",
+    "title": "端传媒"
+  },
+  "hub-karpathy": {
+    "homepage": "https://x.com/karpathy",
+    "title": "Karpathy"
+  },
+  "hub-markgurman": {
+    "homepage": "https://x.com/markgurman",
+    "title": "Mark Gurman"
+  },
+  "hub-mingchikuo": {
+    "homepage": "https://x.com/mingchikuo",
+    "title": "郭明錤"
+  },
+  "hub-nyt-dealbook": {
+    "homepage": "https://www.nytimes.com/column/dealbook",
+    "title": "纽约时报 Deal Book"
+  },
+  "hub-nyt-homepage": {
+    "homepage": "https://www.nytimes.com/",
+    "title": "纽约时报"
+  },
+  "hub-nyt-upshot": {
+    "homepage": "https://www.nytimes.com/section/upshot",
+    "title": "纽约时报 The Upshot"
+  },
+  "publisher-asterisk": {
+    "homepage": "https://asteriskmag.com/",
+    "title": "Asterisk Magazine"
+  },
+  "publisher-astral-codex-ten": {
+    "homepage": "https://www.astralcodexten.com/",
+    "title": "Astral Codex Ten"
+  },
+  "publisher-axios": {
+    "homepage": "https://www.axios.com/",
+    "title": "Axios"
+  },
+  "publisher-ben-evans-essays": {
+    "homepage": "https://www.ben-evans.com/",
+    "title": "Essays - Benedict Evans"
+  },
+  "publisher-chinatalk": {
+    "homepage": "https://www.chinatalk.media/",
+    "title": "ChinaTalk"
+  },
+  "publisher-claude-dev": {
+    "homepage": "https://claude.dev/",
+    "title": "Claude Dev Blog"
+  },
+  "publisher-construction-physics": {
+    "homepage": "https://www.construction-physics.com/",
+    "title": "Construction Physics"
+  },
+  "publisher-experimental-history": {
+    "homepage": "https://www.experimental-history.com/",
+    "title": "Experimental History"
+  },
+  "publisher-founder-park": {
+    "homepage": "https://www.founderpark.net/",
+    "title": "Founder Park"
+  },
+  "publisher-geekpark-179": {
+    "homepage": "https://www.geekpark.net/",
+    "title": "综合报道 | 极客公园"
+  },
+  "publisher-geekpark-304": {
+    "homepage": "https://www.geekpark.net/",
+    "title": "AI新浪潮观察 | 极客公园"
+  },
+  "publisher-geekpark-74": {
+    "homepage": "https://www.geekpark.net/",
+    "title": "极客早知道 | 极客公园"
+  },
+  "publisher-jike-ai": {
+    "homepage": "https://m.okjike.com/topics/63579abb6724cc583b9bba9a",
+    "title": "AI探索站 | 即刻"
+  },
+  "publisher-latepost": {
+    "homepage": "https://www.latepost.com/",
+    "title": "晚点"
+  },
+  "publisher-linux-do": {
+    "homepage": "https://linux.do/",
+    "title": "LINUX DO"
+  },
+  "publisher-looking-glass": {
+    "homepage": "https://lg.substack.com/",
+    "title": "The Looking Glass"
+  },
+  "publisher-marginal-revolution": {
+    "homepage": "https://marginalrevolution.com/",
+    "title": "Marginal Revolution"
+  },
+  "publisher-new-yorker": {
+    "homepage": "https://www.newyorker.com/",
+    "title": "纽约客"
+  },
+  "publisher-newsletter-benedict": {
+    "homepage": "https://www.ben-evans.com/newsletter",
+    "title": "Benedict"
+  },
+  "publisher-newsletter-money-stuff": {
+    "homepage": "https://www.bloomberg.com/opinion/authors/ARbTQlRLRjE/matthew-s-levine",
+    "title": "Money Stuff"
+  },
+  "publisher-noahpinion": {
+    "homepage": "https://www.noahpinion.blog/",
+    "title": "Noahpinion"
+  },
+  "publisher-semianalysis": {
+    "homepage": "https://newsletter.semianalysis.com/",
+    "title": "SemiAnalysis"
+  },
+  "publisher-sinocism": {
+    "homepage": "https://sinocism.com/",
+    "title": "Sinocism"
+  },
+  "publisher-stratechery": {
+    "homepage": "https://stratechery.com/",
+    "title": "Stratechery"
+  },
+  "publisher-the-diff": {
+    "homepage": "https://www.thediff.co/",
+    "title": "The Diff"
+  },
+  "publisher-works-in-progress": {
+    "homepage": "https://worksinprogress.co/",
+    "title": "Work in Progress"
+  }
+}

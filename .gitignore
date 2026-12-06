@@ -45,3 +45,8 @@ __pycache__/
 .env.local
 .rsshub-build/
 .venv/
+
+# Serverless 本地部署输入和生成的私有订阅
+/deploy/serverless/cloudflare/wrangler.local.jsonc
+/deploy/serverless/.private/
+/deploy/serverless/cloudflare/.private/

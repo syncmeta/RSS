@@ -1,0 +1,91 @@
+import {parseFragment, serialize} from 'parse5';
+import imageHosts from './image-hosts.json' with {type:'json'};
+
+const sources = new Set(imageHosts);
+const credentials = /(?:^|[_-])(?:token|secret|signature|auth|password|session)(?:$|[_-])|^(?:access.?token|auth(?:orization|token)?|api.?key|keypair|access.?key|code|jwt|sid|x-amz-.*|x-cos-.*|q-sign-.*|q-ak|sig)$/i;
+const decorative = /\/(?:user_avatar|letter_avatar|avatars?|emojis?|smilies|tracking|tracking[-_]?pixel)(?:\/|[.?_-]|$)|\/(?:1x1|spacer|pixel|transparent)(?:\.[a-z]+)?$/i;
+const attributes = ['data-original','data-src','data-lazy-src','data-url','src'];
+const fallbackAttributes = ['srcset','data-srcset','data-sizes','data-image','data-lazy'];
+
+export function imageUrl(value, base, {knownHost=true} = {}) {
+  if (!value || /^(?:#|data:|javascript:|blob:|about:blank)/i.test(value.trim())) return null;
+  try {
+    const url = new URL(value,base);
+    if (!['https:','http:'].includes(url.protocol) || (knownHost&&!sources.has(url.hostname)) ||
+        url.username || url.password || url.port || decorative.test(url.pathname) ||
+        [...url.searchParams.keys()].some(name=>credentials.test(name))) return null;
+    url.hash = '';
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function images(fragment, base, knownHost) {
+  const result = [];
+  function find(node) {
+    if (node.tagName === 'img') {
+      const attrs = new Map(node.attrs.map(({name,value})=>[name,value]));
+      const href = attributes.map(name=>imageUrl(attrs.get(name),base,{knownHost})).find(Boolean) ??
+        (attrs.get('srcset') ?? attrs.get('data-srcset') ?? '').split(',').reverse()
+          .map(candidate=>imageUrl(candidate.trim().split(/\s+/,1)[0],base,{knownHost})).find(Boolean);
+      if (href) result.push({node,href});
+    }
+    for (const child of node.childNodes ?? []) find(child);
+  }
+  find(fragment);
+  return result;
+}
+
+function imageFields(entries, homepage, knownHost) {
+  const result = [];
+  for (const entry of entries) {
+    const links = Array.isArray(entry.link) ? entry.link : [entry.link];
+    const base = links.find(link=>link?.['@_href'] && (!link['@_rel'] || link['@_rel']==='alternate'))?.['@_href'] ?? homepage;
+    for (const field of ['content','summary']) {
+      const content = entry[field];
+      const html = typeof content==='string' ? content : content?.['#text'];
+      if (typeof html!=='string' || !/<img\b/i.test(html)) continue;
+      const fragment = parseFragment(html);
+      const refs = images(fragment,base,knownHost);
+      if (refs.length) result.push({entry,field,fragment,refs});
+    }
+  }
+  return result;
+}
+
+export function referencedMedia(entries, homepage) {
+  return new Set(imageFields(entries,homepage,true).flatMap(field=>field.refs.map(ref=>ref.href)));
+}
+
+export async function rewriteArticleMedia(pipeline, entries, homepage, publicOrigin) {
+  const origin = new URL(publicOrigin);
+  if (origin.protocol!=='https:' || origin.href!==origin.origin+'/') throw Error('invalid-cos-public-origin');
+  const fields = imageFields(entries,homepage,false);
+  const urls = [...new Set(fields.flatMap(field=>field.refs.map(ref=>ref.href)))];
+  if (!urls.length) return false;
+  const rows = await pipeline.sql(
+    "SELECT url,object_key FROM dp_media WHERE state='done' AND url IN (SELECT value FROM json_each(?))",
+    JSON.stringify(urls));
+  const keys = new Map(rows.map(row=>[row.url,row.object_key]));
+  let changed = false;
+  for (const {entry,field,fragment,refs} of fields) {
+    let replaced = false;
+    for (const {node,href} of refs) {
+      const key = keys.get(href);
+      if (!/^feeds\/media\/[a-f0-9]{64}\.[a-z]{3,4}$/.test(key ?? '')) continue;
+      node.attrs = node.attrs.filter(({name})=>!attributes.includes(name) && !fallbackAttributes.includes(name));
+      node.attrs.push({name:'src',value:new URL(key,origin).href});
+      const parent = node.parentNode;
+      if (parent?.tagName === 'picture') parent.childNodes=parent.childNodes.filter(child=>child.tagName!=='source');
+      replaced = true;
+      changed = true;
+    }
+    if (replaced) {
+      const html = serialize(fragment);
+      if (typeof entry[field]==='string') entry[field]=html;
+      else entry[field]['#text']=html;
+    }
+  }
+  return changed;
+}

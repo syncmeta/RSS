@@ -1,0 +1,1 @@
+{"name":"rss-durable-local-preview","private":true,"type":"module","scripts":{"test":"node integration.mjs"},"dependencies":{"@cloudflare/puppeteer":"2.0.1","esbuild":"0.28.2","fast-xml-parser":"5.12.1","miniflare":"5.20261129.0-beta","parse5":"8.0.0","postal-mime":"4.2.1"},"devDependencies":{"cos-nodejs-sdk-v5":"3.0.0","wrangler":"4.170.0"}}
