@@ -1,6 +1,7 @@
 // Offline candidate, not configured for any real bucket. Requires nodejs_compat
 // when eventually bundled into Workers. No ChatGPT/session credential is used.
 import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {hash} from './pipeline.mjs';
 const enc=new TextEncoder(),hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const urlEncode=s=>encodeURIComponent(s).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
@@ -40,16 +41,23 @@ export class CosArchive {
   this.calls[method]++;const fetchObject=this.fetchImpl;return fetchObject('https://'+this.host+path,{method,headers,body:method==='PUT'?body:undefined,redirect:'manual',signal:AbortSignal.timeout(timeoutMs)});
  }
  async publishFeed(capability, body,{maxBytes=2*1024*1024,timeoutMs}={}){
-  if(!/^[a-f0-9]{64}$/.test(capability)||enc.encode(body).length>maxBytes)throw Error('publication-input');
+  const utf8=enc.encode(body);
+  if(!/^[a-f0-9]{64}$/.test(capability)||utf8.length>maxBytes)throw Error('publication-input');
+  const compressed=gzipSync(utf8,{level:1});
   const path='/feeds/'+capability+'.atom';
   const put=await this.#objectRequest('PUT',path,{
    'content-type':'application/atom+xml; charset=utf-8',
-   'content-md5':createHash('md5').update(body).digest('base64'),
+   'content-encoding':'gzip',
+   'content-md5':createHash('md5').update(compressed).digest('base64'),
    'cache-control':'private, max-age=0, must-revalidate',
-  },body,timeoutMs);
+  },compressed,timeoutMs);
   if(!put.ok)throw Error('publication-write');
   const read=await this.#objectRequest('GET',path,{},undefined,timeoutMs);
-  if(!read.ok||await read.text()!==body)throw Error('publication-readback');
+  if(!read.ok)throw Error('publication-readback');
+  const bytes=new Uint8Array(await read.arrayBuffer());
+  // Fetch implementations may already have decoded the compressed response.
+  const matches=bytes[0]===31&&bytes[1]===139 ? compressed.equals(bytes) : new TextDecoder().decode(bytes)===body;
+  if(!matches)throw Error('publication-readback');
  }
  async publishMedia(key,body,mime,checksum){
   if(!/^feeds\/media\/[a-f0-9]{64}\.[a-z]{3,4}$/.test(key)||!/^image\/(?:jpeg|png|gif|webp|avif|x-icon|bmp|tiff)$/.test(mime))

@@ -7,6 +7,23 @@ import {publishNextFeed} from './cos-publication.mjs';
 import {hash,parseAtom,Pipeline} from './pipeline.mjs';
 import {normalizePublisherFeed} from './publisher-feed.mjs';
 
+test('uses Geekpark public bylines without exposing account fields', async () => {
+  const source={url:'https://mainssl.geekpark.net/api/v1/columns/179',title:'Geekpark',format:'geekpark-column'};
+  const listing=()=>Response.json({column:{posts:[{id:101}]}});
+  const article=authors=>async()=>Response.json({post:{
+    title:'Article',published_timestamp:1796500800,content:'<p>Body</p>',authors,
+  }});
+  const without=await normalizePublisherFeed(listing(),source,article([]));
+  const withAuthors=await normalizePublisherFeed(listing(),source,article([
+    {nickname:'极客老友',email:'person@example.test'},{nickname:'极客公园'},
+  ]));
+  const text=await withAuthors.text();
+  const published=parseAtom(text);
+  assert.deepEqual(published.root.entry.author,[{name:'极客老友'},{name:'极客公园'}]);
+  assert.deepEqual(published.items,parseAtom(await without.text()).items);
+  assert.equal(text.includes('person@example.test'),false);
+});
+
 test('publishes Chinese originals and adds translations as they arrive for the same upstream snapshot', async () => {
   const mf = new Miniflare(convertV4MiniflareOptions({
     name:'publication-test',script:'export default {fetch(){return new Response(null)}}',
@@ -20,9 +37,13 @@ test('publishes Chinese originals and adds translations as they arrive for the s
       url:'https://publisher.example/rss',title:'Publisher example',
     };
     const rss = '<rss version="2.0"><channel><title>Sample</title><item><guid>stable-id</guid><link>https://publisher.example/current?utm_source=rss</link><title>Hello</title><pubDate>Sat, 05 Dec 2026 12:00:00 GMT</pubDate><description>Test content</description></item><item><guid>another-id</guid><title>Pending original</title><pubDate>Sat, 05 Dec 2026 11:00:00 GMT</pubDate><description>Original body</description></item></channel></rss>';
-    const body = await (await normalizePublisherFeed(new Response(rss), source)).text();
+    const legacyBody = await (await normalizePublisherFeed(new Response(rss), source)).text();
+    const withAuthors = rss.replace('<rss version="2.0">', '<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">')
+      .replace('<title>Hello</title>', '<title>Hello</title><dc:creator>Alice &amp; Bob</dc:creator><dc:creator>Carol</dc:creator>');
+    const body = await (await normalizePublisherFeed(new Response(withAuthors), source)).text();
     const bodyKey = 'o/'+await hash(body);
     const items = parseAtom(body).items;
+    assert.deepEqual(items,parseAtom(legacyBody).items);
     const r2 = await mf.getR2Bucket('ATOMS');
     const p = new Pipeline(db,r2,{additionalSources:{native:source.url,translated:source.url}});
     const archived = new Map([[bodyKey,body]]);
@@ -70,6 +91,7 @@ test('publishes Chinese originals and adds translations as they arrive for the s
     const translated = parseAtom(feeds.get('b'.repeat(64))).root.entry;
     assert.equal(translated.id,'stable-id');
     assert.equal(translated.title,'已译标题');
+    assert.deepEqual(translated.author,[{name:'Alice & Bob'},{name:'Carol'}]);
     assert.equal(translated.content['#text'],'已译正文');
     assert.equal(feeds.get('b'.repeat(64)).includes('Pending original'),false);
     assert.deepEqual(await publishNextFeed(p,cos,modes),{publication:'idle'});
@@ -97,10 +119,16 @@ test('publishes Chinese originals and adds translations as they arrive for the s
     for (const id of ['a','b']) {
       await p.sql('INSERT INTO dp_history(feed,body_key) VALUES(?,?)',id.repeat(32),historyKey);
     }
+    const iconPage = 'https://images.example/sample.html';
+    const metadata = {homepage:source.url,iconPage};
     for (const id of ['a','b']) {
-      assert.deepEqual(await publishNextFeed(p,cos,modes),{publication:'published'});
-      assert.deepEqual(parseAtom(feeds.get(id.repeat(64))).items.map(item=>item.id),
+      assert.deepEqual(await publishNextFeed(p,cos,modes,{artwork:{native:metadata,translated:metadata}}),{publication:'published'});
+      const published = parseAtom(feeds.get(id.repeat(64)));
+      assert.deepEqual(published.items.map(item=>item.id),
         ['stable-id','another-id','legacy-only']);
+      assert.equal(published.root.link['@_href'],iconPage);
+      assert.deepEqual(published.root.entry[0].author,[{name:'Alice & Bob'},{name:'Carol'}]);
+      assert.deepEqual(published.root.entry[2].author,{name:'Sample'});
     }
     assert.deepEqual(await publishNextFeed(p,cos,modes),{publication:'idle'});
   } finally {

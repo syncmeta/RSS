@@ -20,6 +20,8 @@ node bootstrap.mjs wrangler.local.jsonc .private
 
 这会生成订阅登记 SQL、私有 OPML、COS 写入策略和只允许读成品前缀的桶策略，同时输出 `COS_SCOPE_SHA256`。保管输出目录，重复生成会获得不同的订阅地址。
 
+成品 Atom 以 gzip 存到 COS。它的 `rel="self"` 使用自己的阅读域名和私有订阅地址。此地址在写入成品时加入，归档文件与订阅凭据分开存放。源站提供的文章署名随译文发布，使用图标页的订阅会为缺署名的条目显示订阅名。
+
 1. 将 `.private/cos-publisher-policy.json` 授予专用 CAM 子账号。将 `.private/cos-feed-read-policy.json` 用于阅读端，允许匿名读取带随机路径的 `feeds/` 成品和图片。私有归档前缀由 CAM 写入账号访问。
 2. 把工具打印的 `COS_SCOPE_SHA256` 填入本地配置。用 Wrangler Secret 写入 `ARCHIVE_KEY_A`，字段见 [凭据说明](../../docs/credentials.md)。
 3. 对新 D1 库导入 `schema.sql`，再导入首次生成的订阅登记 SQL。现有的 Serverless D1 库按已安装版本补齐 `migrations/`。

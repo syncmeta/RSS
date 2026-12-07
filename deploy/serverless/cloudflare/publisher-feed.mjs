@@ -1,6 +1,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
 const parser = new XMLParser({ignoreAttributes:false,parseTagValue:false,trimValues:false});
+export const PUBLISHER_ATOM_GENERATOR = 'Personal RSS publisher adapter';
 const MAX_BYTES = 2 * 1024 * 1024;
 const credentialQuery = /^(token|key|access_token|api_key|auth|authorization|access_key|password|secret)$/i;
 const esc = value => String(value).replace(/[&<>"']/g, char => (
@@ -8,6 +9,15 @@ const esc = value => String(value).replace(/[&<>"']/g, char => (
 ));
 const asArray = value => Array.isArray(value) ? value : value == null ? [] : [value];
 const text = value => typeof value === 'string' ? value : value?.['#text'] ?? '';
+
+function authorNames(value) {
+  const authors = asArray(value).flatMap(author => {
+    const raw = text(author?.name ?? author).trim();
+    const name = (raw.match(/^\S+@\S+\s*\((.+)\)$/)?.[1] ?? raw.split(/\s*<[^<>]*@[^<>]*>$/)[0]).trim();
+    return name && !/\S+@\S+/.test(name) ? [name] : [];
+  });
+  return [...new Set(authors)];
+}
 
 function linkFrom(value, base) {
   for (const data of asArray(value)) {
@@ -153,7 +163,10 @@ export async function normalizePublisherFeed(response, source, fetchImpl = fetch
       content = {type:'text',value:fulltext};
     }
     if (!content.value) continue;
-    entries.push({id,title,link,date:new Date(time).toISOString(),content});
+    const authors = isAtom
+      ? authorNames(item.author ?? item.source?.author ?? channel.author)
+      : authorNames(item['dc:creator'] ?? item['dcterms:creator'] ?? item.author);
+    entries.push({id,title,link,date:new Date(time).toISOString(),content,authors});
     if (source.articleSelector && entries.length===3) break;
   }
   const normalized = renderAtom(entries,text(channel.title).trim() || source.title,source.id ?? source.url);
@@ -207,7 +220,8 @@ async function normalizeGeekpark(response,source,fetchImpl) {
       throw Error('geekpark-article-content');
     }
     entries.push({id:'geekpark-'+id,title:item.title,link:'https://www.geekpark.net/news/'+id,
-      date:new Date(time).toISOString(),content:{type:'html',value:item.content}});
+      date:new Date(time).toISOString(),content:{type:'html',value:item.content},
+      authors:authorNames(asArray(item.authors).map(author=>author?.nickname))});
   }
   return renderAtom(entries,source.title,source.url);
 }
@@ -215,12 +229,15 @@ async function normalizeGeekpark(response,source,fetchImpl) {
 function renderAtom(entries,title,sourceUrl) {
   if (!entries.length) throw Error('empty-source-feed');
   const updated = entries.map(entry=>entry.date).sort().at(-1);
+  const generator = entries.some(entry => entry.authors?.length)
+    ? '<generator>' + PUBLISHER_ATOM_GENERATOR + '</generator>' : '';
   const atom = '<?xml version="1.0" encoding="UTF-8"?>' +
     '<feed xmlns="http://www.w3.org/2005/Atom"><id>' + esc(sourceUrl) + '</id><title>' +
-    esc(title) + '</title><updated>' + updated + '</updated><author><name>' + esc(title) + '</name></author>' +
+    esc(title) + '</title><updated>' + updated + '</updated><author><name>' + esc(title) + '</name></author>' + generator +
     entries.map(entry => '<entry><id>' + esc(entry.id) + '</id><title>' + esc(entry.title) +
       '</title><updated>' + entry.date + '</updated><published>' + entry.date + '</published>' +
       (entry.link ? '<link href="' + esc(entry.link) + '"/>' : '') +
+      (entry.authors ?? []).map(name => '<author><name>' + esc(name) + '</name></author>').join('') +
       '<content type="' + entry.content.type + '">' + esc(entry.content.value) + '</content></entry>').join('') +
     '</feed>';
   return new Response(atom,{headers:{'Content-Type':'application/atom+xml; charset=utf-8'}});

@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile,writeFile} from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';import {build} from 'esbuild';
+import {gunzipSync} from 'node:zlib';
 import {Pipeline,hash,parseAtom} from './pipeline.mjs';import worker,{runTick} from './scheduler.mjs';import {prefixPolicy,archiveClient} from './credentials.mjs';import {renderConfigs} from './render-config.mjs';import {mockCos} from './mock-cos.mjs';
 const atom='<feed xmlns="http://www.w3.org/2005/Atom"><id>urn:synthetic</id><updated>2026-12-05T00:00:00Z</updated><entry><id>urn:stable:cron</id><title>Public sample</title><updated>2026-12-05T00:00:00Z</updated></entry></feed>';
 test('bounded cron, backpressure, credential rotation and private reader contract',async()=>{
@@ -31,14 +32,17 @@ test('bounded cron, backpressure, credential rotation and private reader contrac
   env.TASK_ROLE='fetch';env.DAILY_JOB_LIMIT='1';sourceFails=false;await p.sql("UPDATE dp_feed SET enabled=1 WHERE handle=?",handle);await p.sql("UPDATE dp_job SET state='done',next_ms=0 WHERE feed=?",handle);await p.sql('INSERT OR REPLACE INTO dp_run_counter(day,role,used) VALUES(?,?,?)',Math.floor(clock/86400000),'fetch',1);clock+=60000;const previous=sourceCalls;assert.equal((await runTick(tick(),env,deps)).capped,true);assert.equal(sourceCalls,previous);
   await p.sql('UPDATE dp_control SET paused=1 WHERE role=?','fetch');clock+=60000;assert.equal((await runTick(tick(),env,deps)).paused,true);assert.equal(sourceCalls,previous);
   const scope=await hash(JSON.stringify(prefixPolicy({appid:env.COS_APPID,bucket:env.COS_BUCKET,prefix:env.COS_PREFIX,publishFeeds:true})));
-  const publishing={...env,TASK_ROLE:'archive',DAILY_JOB_LIMIT:'1200',COS_PUBLISH_ENABLED:'yes',PUBLISH_SOURCES:{'codex-public-atom':'original'},
+  const publishing={...env,TASK_ROLE:'archive',DAILY_JOB_LIMIT:'1200',COS_PUBLISH_ENABLED:'yes',COS_PUBLIC_ORIGIN:'https://feeds.example.com',PUBLISH_SOURCES:{'codex-public-atom':'original'},
     PUBLISH_ARTWORK:{'codex-public-atom':{title:'订阅名称',homepage:'https://publisher.invalid/',icon:'https://cdn.invalid/icon.png',logo:'https://cdn.invalid/logo.png'}},
     COS_SCOPE_SHA256:scope,ARCHIVE_KEY_B:JSON.stringify({...b,scopeSha256:scope})};
   const published=new Map();
   const publishedDeps={...deps,cosFetch:function (url,options) {
     const path=new URL(url).pathname;
     if (!path.startsWith('/feeds/')) return deps.cosFetch(url,options);
-    if (options.method==='PUT') {published.set(path,options.body);return new Response(null,{status:200});}
+    if (options.method==='PUT') {
+      assert.equal(options.headers['content-encoding'],'gzip');
+      published.set(path,options.body);return new Response(null,{status:200});
+    }
     return new Response(published.get(path),{status:published.has(path)?200:404});
   }};
   const extra='archived while publication is paused',extraHash=await hash(extra),extraKey='o/'+extraHash;
@@ -52,20 +56,25 @@ test('bounded cron, backpressure, credential rotation and private reader contrac
   clock+=60000;
   assert.equal((await runTick(tick(),publishing,publishedDeps)).publication,'published');
   assert.equal(published.size,1);
-  const [publishedBody]=published.values();
+  const publishedBody=gunzipSync([...published.values()][0]).toString();
   const {root}=parseAtom(publishedBody);
   assert.equal(root.title,'订阅名称');
   assert.equal(root.entry.title,'Public sample');
   assert.match(publishedBody,/<link rel="alternate" href="https:\/\/publisher.invalid\/"\/>/);
+  const self=root.link.find(link=>link['@_rel']==='self');
+  assert.equal(new URL(self['@_href']).pathname,[...published.keys()][0]);
+  const [projection]=await p.sql('SELECT object_key FROM dp_publication WHERE feed=?',handle);
+  assert.ok(!(await p.get(projection.object_key)).includes(self['@_href']));
   assert.equal(root.icon,'https://cdn.invalid/icon.png');
   assert.equal(root.logo,'https://cdn.invalid/logo.png');
   publishing.PUBLISH_ARTWORK['codex-public-atom'].iconPage='https://cdn.invalid/publisher.html';
   await p.sql('UPDATE dp_publication SET head=NULL WHERE feed=?',handle);
   clock+=60000;
   assert.equal((await runTick(tick(),publishing,publishedDeps)).publication,'published');
-  const {root:withIconPage}=parseAtom([...published.values()][0]);
-  assert.equal(withIconPage.link['@_href'],'https://cdn.invalid/publisher.html');
-  assert.equal(withIconPage.link['@_type'],'text/html');
+  const {root:withIconPage}=parseAtom(gunzipSync([...published.values()][0]).toString());
+  const alternate=withIconPage.link.find(link=>link['@_rel']==='alternate');
+  assert.equal(alternate['@_href'],'https://cdn.invalid/publisher.html');
+  assert.equal(alternate['@_type'],'text/html');
   assert.equal(withIconPage.icon,undefined);
   assert.equal(withIconPage.logo,undefined);
   assert.equal(withIconPage.entry.id,root.entry.id);
@@ -79,7 +88,7 @@ test('rendered deployment configs stay off without separate activation approval'
  const {configs,policy}=await renderConfigs(d);assert.equal(Object.keys(configs).length,3);for(const c of Object.values(configs)){assert.equal(c.workers_dev,false);assert.equal(c.preview_urls,false);assert.deepEqual(c.routes,[]);assert.deepEqual(c.triggers.crons,[]);assert.equal(c.vars.SCHEDULE_ENABLED,'no');assert.equal(c.observability.enabled,false);assert.ok(!JSON.stringify(c).includes('synthetic-key'));}
  assert.deepEqual(policy.statement[0].action,['cos:PutObject','cos:HeadObject','cos:GetObject']);assert.equal(policy.statement[0].resource.length,1);await assert.rejects(renderConfigs(d,{activate:true}),/not-approved/);await assert.rejects(renderConfigs({...d,secretKey:'should-never-be-read'}),/descriptor/);
  const approved=await renderConfigs({...d,activation_approval_ref:'synthetic-offline-only'},{activate:true});for(const c of Object.values(approved.configs))assert.deepEqual(c.triggers.crons,['* * * * *']);
- const bundle=await build({entryPoints:[new URL('./scheduler.mjs',import.meta.url).pathname],bundle:true,write:false,format:'esm',platform:'browser',external:['node:crypto']});assert.ok(bundle.outputFiles[0].text.includes('scheduled'));
+ const bundle=await build({entryPoints:[new URL('./scheduler.mjs',import.meta.url).pathname],bundle:true,write:false,format:'esm',platform:'browser',external:['node:crypto','node:zlib']});assert.ok(bundle.outputFiles[0].text.includes('scheduled'));
 });
 test('overlapping scoped key slots rotate without automatic fallback or STS',async()=>{
  const base={COS_APPID:'1250000000',COS_BUCKET:'synthetic-1250000000',COS_PREFIX:'0123456789abcdef/',COS_ACTIVE_SLOT:'A',COS_PERSISTENT_AUTH_APPROVED:'yes',COS_PRIVATE_VERIFIED:'yes',COS_VERSIONING_DISABLED_VERIFIED:'yes'};

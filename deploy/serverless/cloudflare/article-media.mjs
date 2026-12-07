@@ -21,23 +21,35 @@ export function imageUrl(value, base, {knownHost=true} = {}) {
   }
 }
 
-function images(fragment, base, knownHost) {
-  const result = [];
+function images(fragment, base, knownHost, clean) {
+  const refs = [];
+  let changed=false;
   function find(node) {
     if (node.tagName === 'img') {
       const attrs = new Map(node.attrs.map(({name,value})=>[name,value]));
       const href = attributes.map(name=>imageUrl(attrs.get(name),base,{knownHost})).find(Boolean) ??
         (attrs.get('srcset') ?? attrs.get('data-srcset') ?? '').split(',').reverse()
           .map(candidate=>imageUrl(candidate.trim().split(/\s+/,1)[0],base,{knownHost})).find(Boolean);
-      if (href) result.push({node,href});
+      if (href) refs.push({node,href});
+      if (clean && !href && ![...attributes,...fallbackAttributes].some(name=>attrs.get(name)?.trim())) {
+        const parent=node.parentNode;
+        const hasPictureSource=parent?.tagName==='picture' && parent.childNodes.some(child=>
+          child.tagName==='source' && child.attrs.some(attr=>attr.name==='srcset' && attr.value.trim()));
+        if (!hasPictureSource) {
+          const alt=attrs.get('alt')?.trim();
+          parent.childNodes=parent.childNodes.flatMap(child=>child!==node ? [child] :
+            alt ? [{nodeName:'#text',value:alt,parentNode:parent}] : []);
+          changed=true;
+        }
+      }
     }
     for (const child of node.childNodes ?? []) find(child);
   }
   find(fragment);
-  return result;
+  return {refs,changed};
 }
 
-function imageFields(entries, homepage, knownHost) {
+function imageFields(entries, homepage, knownHost, clean=false) {
   const result = [];
   for (const entry of entries) {
     const links = Array.isArray(entry.link) ? entry.link : [entry.link];
@@ -47,8 +59,8 @@ function imageFields(entries, homepage, knownHost) {
       const html = typeof content==='string' ? content : content?.['#text'];
       if (typeof html!=='string' || !/<img\b/i.test(html)) continue;
       const fragment = parseFragment(html);
-      const refs = images(fragment,base,knownHost);
-      if (refs.length) result.push({entry,field,fragment,refs});
+      const {refs,changed}=images(fragment,base,knownHost,clean);
+      if (refs.length||changed) result.push({entry,field,fragment,refs,changed});
     }
   }
   return result;
@@ -61,27 +73,33 @@ export function referencedMedia(entries, homepage) {
 export async function rewriteArticleMedia(pipeline, entries, homepage, publicOrigin) {
   const origin = new URL(publicOrigin);
   if (origin.protocol!=='https:' || origin.href!==origin.origin+'/') throw Error('invalid-cos-public-origin');
-  const fields = imageFields(entries,homepage,false);
+  const fields = imageFields(entries,homepage,false,true);
   const urls = [...new Set(fields.flatMap(field=>field.refs.map(ref=>ref.href)))];
-  if (!urls.length) return false;
-  const rows = await pipeline.sql(
+  const rows = urls.length ? await pipeline.sql(
     "SELECT url,object_key FROM dp_media WHERE state='done' AND url IN (SELECT value FROM json_each(?))",
-    JSON.stringify(urls));
+    JSON.stringify(urls)) : [];
   const keys = new Map(rows.map(row=>[row.url,row.object_key]));
   let changed = false;
-  for (const {entry,field,fragment,refs} of fields) {
-    let replaced = false;
+  for (const {entry,field,fragment,refs,changed:cleaned} of fields) {
+    let replaced = cleaned;
     for (const {node,href} of refs) {
       const key = keys.get(href);
-      if (!/^feeds\/media\/[a-f0-9]{64}\.[a-z]{3,4}$/.test(key ?? '')) continue;
+      if (!/^feeds\/media\/[a-f0-9]{64}\.[a-z]{3,4}$/.test(key ?? '')) {
+        if (!node.attrs.some(attr=>attr.name==='src' && attr.value.trim())) {
+          node.attrs=node.attrs.filter(attr=>attr.name!=='src');
+          node.attrs.push({name:'src',value:href});
+          replaced=true;
+        }
+        continue;
+      }
       node.attrs = node.attrs.filter(({name})=>!attributes.includes(name) && !fallbackAttributes.includes(name));
       node.attrs.push({name:'src',value:new URL(key,origin).href});
       const parent = node.parentNode;
       if (parent?.tagName === 'picture') parent.childNodes=parent.childNodes.filter(child=>child.tagName!=='source');
       replaced = true;
-      changed = true;
     }
     if (replaced) {
+      changed = true;
       const html = serialize(fragment);
       if (typeof entry[field]==='string') entry[field]=html;
       else entry[field]['#text']=html;

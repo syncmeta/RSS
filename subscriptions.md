@@ -39,7 +39,7 @@
 | [Asterisk Magazine](https://asteriskmag.com/) | 原站订阅 | 繁中译文 |
 | [Construction Physics](https://www.construction-physics.com/) | 原站订阅 | 繁中译文 |
 | [Experimental History](https://www.experimental-history.com/) | 原站订阅 | 繁中译文 |
-| [Marginal Revolution](https://marginalrevolution.com/) | 原站订阅 | 繁中译文 |
+| [Marginal REVOLUTION](https://marginalrevolution.com/) | 原站订阅 | 繁中译文 |
 | [The Diff](https://www.thediff.co/) | 原站订阅 | 繁中译文 |
 | [Astral Codex Ten](https://www.astralcodexten.com/) | 原站订阅 | 繁中译文 |
 
@@ -206,7 +206,7 @@
 
 - **作者**：[Adam Mastroianni](https://www.experimental-history.com/about)：实验心理学家，2021 年获哈佛大学心理学博士，也从事即兴喜剧教学与表演。
 
-### Marginal Revolution
+### Marginal REVOLUTION
 
 - **内容介绍**：经济学，书，各种事情。很杂。
 - **作者**：[Tyler Cowen 与 Alex Tabarrok](https://marginalrevolution.com/about)：经济学家，两人均在乔治梅森大学任教，共同创办此博客。

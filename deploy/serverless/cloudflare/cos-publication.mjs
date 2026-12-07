@@ -6,6 +6,7 @@ const builder = new XMLBuilder({ignoreAttributes:false, suppressEmptyNode:true})
 const projectedLimits = {maxBytes:3*1024*1024,maxEntries:125};
 const historyIo = {...projectedLimits,timeoutMs:30000};
 const entriesOf = root => Array.isArray(root.entry) ? root.entry : root.entry ? [root.entry] : [];
+const linksOf = root => Array.isArray(root.link) ? root.link : root.link ? [root.link] : [];
 const render = root => '<?xml version="1.0" encoding="UTF-8"?>' + builder.build({feed:root});
 
 async function publicationStep(code, operation) {
@@ -59,7 +60,7 @@ function appendHistory(root, old) {
 
 function applyFeedMetadata(root, {homepage,icon,logo,title,iconPage}) {
   if (title) root.title = title;
-  const links = Array.isArray(root.link) ? root.link : root.link ? [root.link] : [];
+  const links = linksOf(root);
   let alternate = links.find(link => link?.['@_href'] && (!link['@_rel'] || link['@_rel'] === 'alternate'));
   if (!alternate) {
     alternate = {'@_rel':'alternate'};
@@ -71,13 +72,17 @@ function applyFeedMetadata(root, {homepage,icon,logo,title,iconPage}) {
     alternate['@_type'] = 'text/html';
     delete root.icon;
     delete root.logo;
+    // Reeder uses the alternate link's domain when an entry has no byline.
+    if (typeof root.title==='string' && root.title.trim()) {
+      for (const entry of entriesOf(root)) entry.author ||= {name:root.title};
+    }
     return;
   }
   if (icon) root.icon = icon;
   if (logo) root.logo = logo;
 }
 
-export async function publishNextFeed(pipeline, archive, sourceModes, {reserve, artwork, mediaOrigin} = {}) {
+export async function publishNextFeed(pipeline, archive, sourceModes, {reserve, artwork, mediaOrigin, publicOrigin} = {}) {
   const media=typeof mediaOrigin==='string' && mediaOrigin.length>0;
   const [feed] = await pipeline.sql(`
     WITH candidates AS (
@@ -140,7 +145,10 @@ export async function publishNextFeed(pipeline, archive, sourceModes, {reserve, 
       const key = outputKeys.get(hashes[index]);
       if (!key) {
         const prior = previous.get(entry.id);
-        if (prior) translatedEntries.push(prior);
+        if (prior) {
+          if (entry.author) prior.author = entry.author;
+          translatedEntries.push(prior);
+        }
         continue;
       }
       const text = await archivedText(pipeline,archive,key);
@@ -184,6 +192,13 @@ export async function publishNextFeed(pipeline, archive, sourceModes, {reserve, 
     const parsed=atom ?? parseAtom(body,projectedLimits).root;
     if (await rewriteArticleMedia(pipeline,entriesOf(parsed),feedArtwork?.homepage,mediaOrigin)) atom=parsed;
   }
+  // Keep reader capabilities out of the content-addressed archive and its backups.
+  if (publicOrigin) atom ??= parseAtom(body,projectedLimits).root;
+  if (atom) {
+    const links=linksOf(atom).filter(link=>link['@_rel']!=='self');
+    if (links.length) atom.link=links;
+    else delete atom.link;
+  }
   if (atom) {
     try {
       body = render(atom);
@@ -209,7 +224,14 @@ export async function publishNextFeed(pipeline, archive, sourceModes, {reserve, 
     feed.handle,feed.head,feed.token_hash,feed.history_key,feed.translation_epoch,media ? 1 : 0,feed.media_epoch);
   if (!current) return {publication:'superseded'};
   if (objectKey !== feed.object_key || feed.capability !== feed.token_hash) {
-    await publicationStep('publication-feed-write',() => archive.publishFeed(feed.token_hash,body,options));
+    let visible=body;
+    if (publicOrigin) {
+      const origin=new URL(publicOrigin);
+      if (origin.protocol!=='https:' || origin.href!==origin.origin+'/') throw Error('publication-origin');
+      const href=new URL('feeds/'+feed.token_hash+'.atom',origin).href;
+      visible=render({...atom,link:[...linksOf(atom),{'@_rel':'self','@_type':'application/atom+xml','@_href':href}]});
+    }
+    await publicationStep('publication-feed-write',() => archive.publishFeed(feed.token_hash,visible,options));
   }
   await pipeline.sql('UPDATE dp_publication SET head=?,capability=?,checked_head=?,translation_count=?,object_key=?,history_key=?,checked_translation_epoch=?,checked_media_epoch=? WHERE feed=?',
     feed.head,feed.token_hash,feed.head,translationCount,objectKey,feed.history_key,feed.translation_epoch,feed.media_epoch,feed.handle);

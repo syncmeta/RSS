@@ -54,7 +54,7 @@ export async function runTick(controller,env,deps={}) {
      result=due?await new ArchiveOutbox(p,archive).drainOne():{};
      if(publish)Object.assign(result,await publishNextFeed(p,archive,sourceModes,{
       reserve:due?undefined:reserve,artwork:env.PUBLISH_ARTWORK??feedArtwork,
-      mediaOrigin:env.MEDIA_ENABLED==='yes'?env.COS_PUBLIC_ORIGIN:undefined}));
+      mediaOrigin:env.MEDIA_ENABLED==='yes'?env.COS_PUBLIC_ORIGIN:undefined,publicOrigin:env.COS_PUBLIC_ORIGIN}));
     }
     if(publicationPaused)result.publication='paused';
    }

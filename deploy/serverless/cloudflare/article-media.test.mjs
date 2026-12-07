@@ -13,7 +13,7 @@ test('rewrite only archived article images and retain original article identity 
       '<p><a href="https://linux.do/t/topic/2">正文</a></p>'+
       '<picture><source srcset="https://cdn3.ldstatic.com/other.jpg 2x">'+
       '<img data-src="'+image+'" src="data:image/gif;base64,AA" alt="图"></picture>'+
-      '<img src="'+other+'">'},
+      '<img data-src="'+other+'"><img alt="Image caption"><img width="10">'},
   };
   assert.deepEqual([...referencedMedia([article])],[image,other]);
   assert.equal(imageUrl('https://cdn3.ldstatic.com/a.png?access_token=private'),null);
@@ -31,5 +31,7 @@ test('rewrite only archived article images and retain original article identity 
   assert.ok(html.includes('src="'+other+'"'));
   assert.ok(html.includes('href="https://linux.do/t/topic/2"'));
   assert.ok(!html.includes('<source'));
-  assert.ok(!html.includes('data-src'));
+  assert.equal((html.match(/<img\b/g) ?? []).length,2);
+  assert.ok(html.includes('Image caption'));
+  assert.ok(!html.includes('data-src="'+image+'"'));
 });

@@ -1,5 +1,6 @@
 // Independent local preview. Not wired into any live Worker or public endpoint.
 import {XMLParser,XMLValidator} from 'fast-xml-parser';
+import {PUBLISHER_ATOM_GENERATOR} from './publisher-feed.mjs';
 const enc=new TextEncoder();
 export async function hash(s){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 const sources={'codex-public-atom':'https://github.com/openai/codex/releases.atom','anthropic-news':'https://www.anthropic.com/news','anthropic-engineering':'https://www.anthropic.com/engineering'};
@@ -9,7 +10,16 @@ export function parseAtom(body,{maxBytes=2*1024*1024,maxEntries=100}={}){
  if(!root||root['@_xmlns']!=='http://www.w3.org/2005/Atom')throw Error('parse');
  const entries=Array.isArray(root.entry)?root.entry:root.entry?[root.entry]:[];
  if(!entries.length||entries.length>maxEntries)throw Error('parse');
- const ids=new Set();const items=entries.map(x=>{const id=x.id,date=x.published||x.updated;if(typeof id!=='string'||!id||id.length>4096||ids.has(id)||!Number.isFinite(Date.parse(date)))throw Error('parse');ids.add(id);return {id,published:date,json:JSON.stringify(x)};});
+ const publisherAtom=root.generator===PUBLISHER_ATOM_GENERATOR;
+ const ids=new Set();
+ const items=entries.map(entry=>{
+  const {id}=entry, date=entry.published||entry.updated;
+  if(typeof id!=='string'||!id||id.length>4096||ids.has(id)||!Number.isFinite(Date.parse(date)))throw Error('parse');
+  ids.add(id);
+  // Normalized publisher items were archived without a byline. Keep their existing revision and translation hashes.
+  const {author,...content}=entry;
+  return {id,published:date,json:JSON.stringify(publisherAtom ? content : entry)};
+ });
  return {root,items,modified:Number.isFinite(Date.parse(root.updated))?new Date(root.updated).toUTCString():null};
 }
 export class Pipeline{

@@ -39,7 +39,7 @@
     <outline text="Asterisk Magazine" title="Asterisk Magazine" type="rss" htmlUrl="https://asteriskmag.com/" xmlUrl="https://feeds.example.com/feeds/replace-with-publisher-asterisk.atom" />
     <outline text="Construction Physics" title="Construction Physics" type="rss" htmlUrl="https://www.construction-physics.com/" xmlUrl="https://feeds.example.com/feeds/replace-with-publisher-construction-physics.atom" />
     <outline text="Experimental History" title="Experimental History" type="rss" htmlUrl="https://www.experimental-history.com/" xmlUrl="https://feeds.example.com/feeds/replace-with-publisher-experimental-history.atom" />
-    <outline text="Marginal Revolution" title="Marginal Revolution" type="rss" htmlUrl="https://marginalrevolution.com/" xmlUrl="https://feeds.example.com/feeds/replace-with-publisher-marginal-revolution.atom" />
+    <outline text="Marginal REVOLUTION" title="Marginal REVOLUTION" type="rss" htmlUrl="https://marginalrevolution.com/" xmlUrl="https://feeds.example.com/feeds/replace-with-publisher-marginal-revolution.atom" />
     <outline text="The Diff" title="The Diff" type="rss" htmlUrl="https://www.thediff.co/" xmlUrl="https://feeds.example.com/feeds/replace-with-publisher-the-diff.atom" />
     <outline text="Astral Codex Ten" title="Astral Codex Ten" type="rss" htmlUrl="https://www.astralcodexten.com/" xmlUrl="https://feeds.example.com/feeds/replace-with-publisher-astral-codex-ten.atom" />
   </body>
