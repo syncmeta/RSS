@@ -244,11 +244,21 @@ function renderAtom(entries,title,sourceUrl) {
 }
 
 function latepostDate(value, now) {
+  const offset = 8*3600000;
+  const localNow = new Date(now+offset);
+  const relative = /^\s*(今天|昨天|前天)\s*(\d{1,2}):(\d{2})\s*$/.exec(value);
+  if (relative) {
+    const [,day,hour,minute] = relative;
+    if (Number(hour)>23 || Number(minute)>59) throw Error('latepost-article-date');
+    const daysAgo = {今天:0,昨天:1,前天:2}[day];
+    const timestamp = Date.UTC(localNow.getUTCFullYear(),localNow.getUTCMonth(),
+      localNow.getUTCDate()-daysAgo,Number(hour),Number(minute))-offset;
+    return new Date(timestamp).toISOString();
+  }
   const match = /(?:(\d{4})年)?\s*(\d{1,2})月\s*(\d{1,2})日\s*(\d{1,2}):(\d{2})/.exec(value);
   if (!match) throw Error('latepost-article-date');
   const [,year,month,day,hour,minute] = match;
-  const offset = 8*3600000;
-  const currentYear = new Date(now+offset).getUTCFullYear();
+  const currentYear = localNow.getUTCFullYear();
   const timeForYear = y => Date.UTC(y,Number(month)-1,Number(day),Number(hour),Number(minute))-offset;
   let time = timeForYear(year ? Number(year) : currentYear);
   if (!year && time>now+86400000) time = timeForYear(currentYear-1);

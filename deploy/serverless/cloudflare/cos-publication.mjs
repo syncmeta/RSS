@@ -127,10 +127,10 @@ export async function publishNextFeed(pipeline, archive, sourceModes, {reserve, 
     const {root,items} = parseAtom(body);
     const hashes = await Promise.all(items.map(item => hash(item.json)));
     const translations = await pipeline.sql(`
-      SELECT t.content_hash,t.output_key FROM dp_translation t
-      JOIN dp_archive a ON a.object_key=t.output_key AND a.state='done'
-      WHERE t.content_hash IN (SELECT value FROM json_each(?))`,
-      JSON.stringify(hashes));
+      SELECT t.content_hash,t.output_key FROM json_each(?) AS hashes
+      CROSS JOIN dp_translation t ON t.content_hash=hashes.value
+      CROSS JOIN dp_archive a ON a.object_key=t.output_key AND a.state='done'`,
+      JSON.stringify([...new Set(hashes)]));
     const outputKeys = new Map(translations.map(row => [row.content_hash,row.output_key]));
     translationCount = outputKeys.size;
     const previous = new Map();

@@ -2,10 +2,41 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {build} from 'esbuild';
 import worker, {approvedSources, scheduledTask} from './orchestrator.mjs';
 import {Pipeline,hash} from './pipeline.mjs';
 import {prefixPolicy} from './credentials.mjs';
 import {mockCos} from './mock-cos.mjs';
+
+test('LatePost normalizes relative dates across the Beijing year boundary', async () => {
+  const {outputFiles} = await build({
+    stdin: {
+      resolveDir: new URL('.',import.meta.url).pathname,
+      contents: `import { normalizePublisherFeed } from './publisher-feed.mjs';
+        export default { async fetch() {
+          Date.now = () => Date.UTC(2026,11,31,16,15);
+          const rows = ['今天 00:12','昨天 23:58','12月31日 23:30'];
+          const listing = Response.json({data:rows.map((_,i) => ({id:i+1,detail_url:'/news/'+(i+1),title:'Article '+i}))});
+          return normalizePublisherFeed(listing,{format:'latepost',title:'晚点'},async url => {
+            const date = rows[Number(new URL(url).pathname.split('/').at(-1))-1];
+            return new Response('<time class="article-header-date">'+date+'</time><div id="select-main"><p>正文</p></div>',
+              {headers:{'content-type':'text/html; charset=utf-8'}});
+          });
+        }};`,
+    },
+    bundle:true, format:'esm', platform:'node', write:false,
+  });
+  const worker = new Miniflare(convertV4MiniflareOptions({name:'latepost-local',host:'127.0.0.1',
+    modules:true,script:outputFiles[0].text,compatibilityDate:'2026-12-05',telemetry:{enabled:false}}));
+  try {
+    const response = await worker.dispatchFetch('http://localhost/');
+    assert.equal(response.status,200);
+    const dates = [...(await response.text()).matchAll(/<published>([^<]+)<\/published>/g)].map(match => match[1]);
+    assert.deepEqual(dates,['2026-12-31T16:12:00.000Z','2026-12-31T15:58:00.000Z','2026-12-31T15:30:00.000Z']);
+  } finally {
+    await worker.dispose();
+  }
+});
 
 test('private RSSHub binding, durable translation claim, idempotent receipt and COS archive', async () => {
   const mf = new Miniflare(convertV4MiniflareOptions({name:'orchestrator-local',host:'127.0.0.1',modules:true,script:'export default {fetch(){return new Response(null,{status:404})}}',compatibilityDate:'2026-12-05',d1Databases:{STATE:'orchestrator-db'},r2Buckets:{ATOMS:'orchestrator-objects'},telemetry:{enabled:false}}));

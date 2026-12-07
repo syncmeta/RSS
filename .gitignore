@@ -50,3 +50,8 @@ __pycache__/
 /deploy/serverless/cloudflare/wrangler.local.jsonc
 /deploy/serverless/.private/
 /deploy/serverless/cloudflare/.private/
+/deploy/serverless/cloudflare/.private-*/
+*.sql.gz
+grant.json
+pending.json
+siwc-bootstrap.key

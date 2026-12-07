@@ -1,6 +1,6 @@
 import {Pipeline} from './pipeline.mjs';
 import {transformResponse} from './adapters.mjs';
-import {ArchiveOutbox} from './cos-archive.mjs';
+import {ArchiveOutbox,archiveWorkDue} from './cos-archive.mjs';
 import {archiveClient} from './credentials.mjs';
 import {publishNextFeed} from './cos-publication.mjs';
 import feedArtwork from './feed-artwork.json' with {type:'json'};
@@ -47,7 +47,7 @@ export async function runTick(controller,env,deps={}) {
    if(role==='archive'){
     const publicationPaused=sourceModes&&(await p.sql("SELECT paused FROM dp_control WHERE role='publication'"))[0]?.paused===1;
     const publish=sourceModes&&!publicationPaused;
-    const due=(await p.sql("SELECT 1 FROM dp_archive WHERE attempts<5 AND ((state='ready' AND next_ms<=?) OR (state='running' AND lease_until<=?)) LIMIT 1",time,time))[0];
+    const due=await archiveWorkDue(p,time);
     if(!due&&!publish)result={idle:true};else if(due&&!await reserve())result={capped:true};
     else{
      const archive=await archiveClient(env,{fetchImpl:deps.cosFetch??fetch,now});
@@ -69,7 +69,8 @@ export async function runTick(controller,env,deps={}) {
     else{const archive=await archiveClient(env,{fetchImpl:deps.cosFetch??fetch,now});await beginPagedBackup(p,id);const step=await pagedBackupStep(p,archive,id);result={backup_step:true,sealed:step.done};} // No private manifest key in status.
    }
   }
-  const error=result.failed||result.error||(result.backpressure?'archive-backpressure':null)||(result.capped?'daily-cap':null);
+  const error=result.failed||(result.phase ? [result.error,result.phase,result.status].filter(Boolean).join(':') : result.error)
+    ||(result.backpressure?'archive-backpressure':null)||(result.capped?'daily-cap':null);
   await p.sql('UPDATE dp_scheduler_status SET last_success_ms=CASE WHEN ? IS NULL THEN ? ELSE last_success_ms END,last_error=? WHERE role=?',error,time,error,role);
   return {enabled:true,...result};
  } catch (error) {
@@ -80,7 +81,9 @@ export async function runTick(controller,env,deps={}) {
     'publication-source-read','publication-previous-read','publication-history-read','publication-archive-write',
     'publication-feed-write']);
   const failed=known.has(error?.message)?error.message:'configuration-or-task-failure';
-  await p.sql('UPDATE dp_scheduler_status SET last_error=? WHERE role=?',failed,role);
+  const cause=error.cause;
+  const diagnostic=cause?.phase ? [failed,cause.phase,cause.status].filter(Boolean).join(':') : failed;
+  await p.sql('UPDATE dp_scheduler_status SET last_error=? WHERE role=?',diagnostic,role);
   return {enabled:true,failed};
  }
 }

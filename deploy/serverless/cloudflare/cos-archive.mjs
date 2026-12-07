@@ -21,6 +21,17 @@ function retry(phase,status) {
  return Object.assign(Error('retry'),{phase,status});
 }
 
+// Include retryable rows left dead by older deployments. Denied or corrupt
+// objects still require intervention.
+const readyForArchive="a.state IN ('ready','dead') AND (a.state='ready' OR a.error='retry') AND a.next_ms<=?";
+const expiredArchiveLease="a.state='running' AND a.lease_until<=?";
+
+export async function archiveWorkDue(pipeline, now) {
+ const [work]=await pipeline.sql(`SELECT 1 FROM dp_archive a
+  WHERE (${readyForArchive}) OR (${expiredArchiveLease}) LIMIT 1`,now,now);
+ return Boolean(work);
+}
+
 export class CosArchive {
  constructor({bucket,prefix,region,privateBucketVerified=false,versioningDisabledVerified=false,credentialMode='temporary',scopedKeyVerified=false,credentials,fetchImpl,now=()=>Date.now()}){
   if(!/^[a-z0-9-]+-\d{5,}$/.test(bucket)||region!=='ap-guangzhou'||!/^[a-z0-9]{16}\/$/.test(prefix)||!privateBucketVerified||!versioningDisabledVerified||!credentials||!fetchImpl)throw Error('unverified-archive-config');
@@ -38,7 +49,13 @@ export class CosArchive {
   if(this.credentialMode==='temporary'){if(!credentials.token||credentials.kind==='scoped-cam-key')throw Error('temporary-credentials-required');headers['x-cos-security-token']=credentials.token;}
   else if(credentials.kind!=='scoped-cam-key'||credentials.token)throw Error('scoped-credentials-required');
   headers.authorization=await sign({method,path,headers,credentials,nowSeconds:Math.floor(this.now()/1000)});
-  this.calls[method]++;const fetchObject=this.fetchImpl;return fetchObject('https://'+this.host+path,{method,headers,body:method==='PUT'?body:undefined,redirect:'manual',signal:AbortSignal.timeout(timeoutMs)});
+  this.calls[method]++;
+  const fetchObject=this.fetchImpl;
+  try {
+   return await fetchObject('https://'+this.host+path,{method,headers,body:method==='PUT'?body:undefined,redirect:'manual',signal:AbortSignal.timeout(timeoutMs)});
+  } catch {
+   throw retry('cos-'+method.toLowerCase()+'-network');
+  }
  }
  async publishFeed(capability, body,{maxBytes=2*1024*1024,timeoutMs}={}){
   const utf8=enc.encode(body);
@@ -51,9 +68,9 @@ export class CosArchive {
    'content-md5':createHash('md5').update(compressed).digest('base64'),
    'cache-control':'private, max-age=0, must-revalidate',
   },compressed,timeoutMs);
-  if(!put.ok)throw Error('publication-write');
+  if(!put.ok)throw Object.assign(Error('publication-write'),{phase:'cos-feed-put',status:put.status});
   const read=await this.#objectRequest('GET',path,{},undefined,timeoutMs);
-  if(!read.ok)throw Error('publication-readback');
+  if(!read.ok)throw Object.assign(Error('publication-readback'),{phase:'cos-feed-get',status:read.status});
   const bytes=new Uint8Array(await read.arrayBuffer());
   // Fetch implementations may already have decoded the compressed response.
   const matches=bytes[0]===31&&bytes[1]===139 ? compressed.equals(bytes) : new TextDecoder().decode(bytes)===body;
@@ -86,18 +103,18 @@ export class ArchiveOutbox {
  constructor(pipeline,archive){this.p=pipeline;this.archive=archive;}
  async drainOne(objectKey=null){
   const now=this.p.now(),owner=crypto.randomUUID();
-  await this.p.sql("UPDATE dp_archive SET state=CASE WHEN attempts>=5 THEN 'dead' ELSE 'ready' END,owner=NULL,lease_until=NULL,error='retry' WHERE state='running' AND lease_until<=?",now);
-  const pending = "state='ready' AND next_ms<=? AND attempts<5";
+  await this.p.sql(`UPDATE dp_archive AS a SET state='ready',owner=NULL,lease_until=NULL,error='retry'
+    WHERE ${expiredArchiveLease}`,now);
   const next = objectKey===null ? `COALESCE(
     (SELECT a.object_key FROM dp_feed f JOIN dp_snapshot s ON s.id=f.head AND s.feed=f.handle
-      JOIN dp_archive a ON a.object_key=s.body_key WHERE f.enabled=1 AND a.${pending}
-      ORDER BY a.next_ms,a.object_key LIMIT 1),
-    (SELECT object_key FROM dp_archive WHERE ${pending} ORDER BY next_ms,object_key LIMIT 1)
+      JOIN dp_archive a ON a.object_key=s.body_key WHERE f.enabled=1 AND ${readyForArchive}
+      ORDER BY a.attempts>=5,a.next_ms,a.object_key LIMIT 1),
+    (SELECT a.object_key FROM dp_archive a WHERE ${readyForArchive} ORDER BY a.next_ms,a.object_key LIMIT 1)
   )` : '?';
   const args = objectKey===null ? [now,now] : [objectKey];
-  const [row]=await this.p.sql(`UPDATE dp_archive
+  const [row]=await this.p.sql(`UPDATE dp_archive AS a
     SET state='running',owner=?,lease_until=?,attempts=attempts+1
-    WHERE object_key=${next} AND ${pending} RETURNING *`,owner,now+60000,...args,now);
+    WHERE object_key=${next} AND ${readyForArchive} RETURNING *`,owner,now+60000,...args,now);
   if(!row)return {ran:false};
   try {
    const body=await this.p.get(row.object_key);
@@ -106,6 +123,12 @@ export class ArchiveOutbox {
    await this.p.sql("UPDATE dp_archive SET state='done',owner=NULL,lease_until=NULL,version=?,error=NULL WHERE object_key=? AND owner=?",result.version,row.object_key,owner);
    return {ran:true,verified:true};
   }
-  catch(e){const error=['denied','integrity'].includes(e.message)?e.message:'retry';await this.p.sql("UPDATE dp_archive SET state=?,owner=NULL,lease_until=NULL,next_ms=?,error=? WHERE object_key=? AND owner=?",error!=='retry'||row.attempts>=5?'dead':'ready',now+Math.min(3600000,60000*2**(row.attempts-1)),error,row.object_key,owner);return {ran:true,error,...(e.phase?{phase:e.phase,status:e.status??null}:{})};}
+  catch(e){
+   const error=['denied','integrity'].includes(e.message)?e.message:'retry';
+   const delay=Math.min(60,2**Math.min(6,row.attempts-1))*60000;
+   await this.p.sql("UPDATE dp_archive SET state=?,owner=NULL,lease_until=NULL,next_ms=?,error=? WHERE object_key=? AND owner=?",
+    error==='retry'?'ready':'dead',now+delay,error,row.object_key,owner);
+   return {ran:true,error,...(e.phase?{phase:e.phase,status:e.status??null}:{})};
+  }
  }
 }

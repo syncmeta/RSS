@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS codex-download
+ARG TARGETARCH
+WORKDIR /download
+RUN --mount=type=secret,id=proxy_ca \
+    test "$TARGETARCH" = amd64 && \
+    if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi && \
+    npm --cache /tmp/rss-npm pack @openai/codex@0.174.0-linux-x64 --silent && \
+    printf '%s  %s\n' \
+      '40b907f8a95e3057e4119a55a237616c992348aa558b4d421eee3728cf1a790fe9adba7eeaad75f3872cd3ad6415176949523de319ca1bce7e8957d7023d0bf1' \
+      'openai-codex-0.174.0-linux-x64.tgz' | sha512sum --check && \
+    tar -xzf openai-codex-0.174.0-linux-x64.tgz package/vendor/x86_64-unknown-linux-musl/bin/codex
+
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin rss && \
+    chmod 0700 /home/rss && \
+    mkdir -p /opt/rss/runtime
+COPY --from=codex-download --chmod=0555 /download/package/vendor/x86_64-unknown-linux-musl/bin/codex /usr/local/bin/codex
+COPY --chmod=0444 runtime/translation_integrity.py /opt/rss/runtime/translation_integrity.py
+COPY --chmod=0444 runtime/codex_translate.py runtime/runtime.py runtime/worker_bridge.py /opt/rss/runtime/
+USER rss
+WORKDIR /opt/rss/runtime
+CMD ["codex", "--version"]

@@ -2,14 +2,17 @@ import {createHash,randomBytes} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {prefixPolicy} from './credentials.mjs';
+import defaultArtwork from './feed-artwork.json' with {type:'json'};
 
-const [configPath,directory]=process.argv.slice(2);
-if (!configPath||!directory) throw new Error('用法：node bootstrap.mjs <配置文件> <新建的私有输出目录>');
+const [configPath,directory,...selected]=process.argv.slice(2);
+if (!configPath||!directory) throw new Error('用法：node bootstrap.mjs <配置文件> <新建的私有输出目录> [新增源标识...]');
 const config=JSON.parse(await readFile(configPath,'utf8'));
 const vars=config.vars;
 const origin=new URL(vars.COS_PUBLIC_ORIGIN);
 if (origin.protocol!=='https:' || origin.href!==origin.origin+'/') throw new Error('COS_PUBLIC_ORIGIN 必须是 HTTPS 站点根地址');
-const configured=Object.entries(vars.PUBLISH_SOURCES??{});
+const sources=vars.PUBLISH_SOURCES??{};
+if (selected.some(ref=>!Object.hasOwn(sources,ref))) throw new Error('所选订阅不在 PUBLISH_SOURCES 中');
+const configured=(selected.length?[...new Set(selected)]:Object.keys(sources)).map(ref=>[ref,sources[ref]]);
 if (!configured.length) throw new Error('至少要配置一个订阅');
 
 const policy=prefixPolicy({
@@ -25,10 +28,12 @@ for (const [ref,mode] of configured) {
     throw new Error('订阅标识或发布模式无效');
   const handle=randomBytes(16).toString('hex');
   const capability=randomBytes(32).toString('hex');
-  const label=vars.PUBLISH_ARTWORK?.[ref]?.title??vars.PUBLISHER_SOURCES?.[ref]?.title??ref;
+  const artwork=vars.PUBLISH_ARTWORK?.[ref]??defaultArtwork[ref];
+  const label=artwork?.title??vars.PUBLISHER_SOURCES?.[ref]?.title??ref;
   statements.push("INSERT INTO dp_feed(handle,source_ref,token_hash,enabled) VALUES ('"+handle+"','"+ref+"','"+capability+"',1);");
   outlines.push('    <outline type="rss" text="'+xml(label)+'" title="'+xml(label)+'" xmlUrl="'
-    +xml(new URL('feeds/'+capability+'.atom',origin).href)+'" />');
+    +xml(new URL('feeds/'+capability+'.atom',origin).href)+'"'
+    +(artwork?.homepage?' htmlUrl="'+xml(artwork.homepage)+'"':'')+' />');
 }
 statements.push("INSERT OR IGNORE INTO dp_control(role,paused) VALUES ('fetch',0),('archive',0),('publication',0),('backup',0);");
 

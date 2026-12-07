@@ -1,6 +1,6 @@
 # 参考订阅
 
-以下是现行配置的 38 个资讯源。官网链接用于查阅来源，「获取方式」标注这套系统如何接入，发布语言以实际启用的翻译配置为准。
+以下是现行配置的 38 个资讯源，按阅读顺序排列。现行方案中 12 个源发布原文，26 个源发布繁体译文。官网链接用于查阅来源，也可按需调整自建实例的发布语言。[可复用来源配置](deploy/serverless/cloudflare/sources.example.json)
 
 | 订阅 | 获取方式 | 成品内容 |
 | --- | --- | --- |
@@ -16,15 +16,15 @@
 | [晚点](https://www.latepost.com/) | 官网页面或接口 | 原文 |
 | [Karpathy](https://x.com/karpathy) | RSSHub | 繁中译文 |
 | [Essays - Benedict Evans](https://www.ben-evans.com/) | 原站订阅 | 繁中译文 |
-| [LINUX DO](https://linux.do/) | 原站订阅 | 原文 |
+| [LINUX DO](https://linux.do/) | 官方频道 RSS，可用 Browser Run 获取 | 原文 |
 | [极客早知道 \| 极客公园](https://www.geekpark.net/) | 官网页面或接口 | 原文 |
-| [Stratechery](https://stratechery.com/) | 原站订阅 | 繁中译文 |
+| [Stratechery](https://stratechery.com/) | 自行配置的原站订阅 | 繁中译文 |
 | [Claude Dev Blog](https://claude.dev/) | 原站订阅 | 繁中译文 |
 | [Mark Gurman](https://x.com/markgurman) | RSSHub | 繁中译文 |
 | [Andrew Ng](https://x.com/AndrewYNg) | RSSHub | 繁中译文 |
 | [Benedict](https://www.ben-evans.com/newsletter) | 邮件 | 繁中译文 |
-| [Founder Park](https://www.founderpark.net/) | 公众号订阅 | 原文 |
-| [Sinocism](https://sinocism.com/) | 原站订阅 | 繁中译文 |
+| [Founder Park](https://www.founderpark.net/) | 自行配置的公众号订阅 | 原文 |
+| [Sinocism](https://sinocism.com/) | 自行配置的原站订阅 | 繁中译文 |
 | [纽约时报 The Upshot](https://www.nytimes.com/section/upshot) | RSSHub | 繁中译文 |
 | [纽约时报 Deal Book](https://www.nytimes.com/column/dealbook) | RSSHub | 繁中译文 |
 | [Noahpinion](https://www.noahpinion.blog/) | 原站订阅 | 繁中译文 |
@@ -40,7 +40,7 @@
 | [Construction Physics](https://www.construction-physics.com/) | 原站订阅 | 繁中译文 |
 | [Experimental History](https://www.experimental-history.com/) | 原站订阅 | 繁中译文 |
 | [Marginal REVOLUTION](https://marginalrevolution.com/) | 原站订阅 | 繁中译文 |
-| [The Diff](https://www.thediff.co/) | 原站订阅 | 繁中译文 |
+| [The Diff](https://www.thediff.co/) | 自行配置的原站订阅 | 繁中译文 |
 | [Astral Codex Ten](https://www.astralcodexten.com/) | 原站订阅 | 繁中译文 |
 
 [部署和生成自己的 OPML](deploy/serverless/README.md) · [38 源 OPML 模板](feeds.opml)

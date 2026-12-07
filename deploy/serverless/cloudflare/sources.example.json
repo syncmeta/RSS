@@ -1,0 +1,192 @@
+{
+  "PUBLISH_SOURCES": {
+    "publisher-geekpark-179": "original",
+    "publisher-new-yorker": "translate",
+    "publisher-axios": "translate",
+    "publisher-semianalysis": "translate",
+    "publisher-looking-glass": "translate",
+    "hub-mingchikuo": "original",
+    "hub-anthropic-research": "translate",
+    "publisher-geekpark-304": "original",
+    "publisher-jike-ai": "original",
+    "publisher-latepost": "original",
+    "hub-karpathy": "translate",
+    "publisher-ben-evans-essays": "translate",
+    "publisher-linux-do": "original",
+    "publisher-geekpark-74": "original",
+    "publisher-stratechery": "translate",
+    "publisher-claude-dev": "translate",
+    "hub-markgurman": "translate",
+    "hub-andrewng": "translate",
+    "publisher-newsletter-benedict": "translate",
+    "publisher-founder-park": "original",
+    "publisher-sinocism": "translate",
+    "hub-nyt-upshot": "translate",
+    "hub-nyt-dealbook": "translate",
+    "publisher-noahpinion": "translate",
+    "hub-initium": "original",
+    "hub-caixin-home": "original",
+    "hub-infzm-hot": "original",
+    "publisher-works-in-progress": "translate",
+    "publisher-chinatalk": "translate",
+    "hub-nyt-homepage": "translate",
+    "hub-caixin-weekly": "original",
+    "publisher-newsletter-money-stuff": "translate",
+    "publisher-asterisk": "translate",
+    "publisher-construction-physics": "translate",
+    "publisher-experimental-history": "translate",
+    "publisher-marginal-revolution": "translate",
+    "publisher-the-diff": "translate",
+    "publisher-astral-codex-ten": "translate"
+  },
+  "PUBLISHER_SOURCES": {
+    "publisher-geekpark-179": {
+      "title": "综合报道 | 极客公园",
+      "url": "https://mainssl.geekpark.net/api/v1/columns/179",
+      "format": "geekpark-column"
+    },
+    "publisher-new-yorker": {
+      "title": "The New Yorker",
+      "url": "https://www.newyorker.com/feed/everything",
+      "articleSelector": "article",
+      "articleHosts": [
+        "www.newyorker.com",
+        "newyorker.com"
+      ]
+    },
+    "publisher-axios": {
+      "title": "Axios",
+      "url": "https://api.axios.com/feed/"
+    },
+    "publisher-semianalysis": {
+      "title": "SemiAnalysis",
+      "url": "https://newsletter.semianalysis.com/feed",
+      "largeFeed": true
+    },
+    "publisher-looking-glass": {
+      "title": "The Looking Glass",
+      "url": "https://lg.substack.com/feed"
+    },
+    "publisher-geekpark-304": {
+      "title": "AI新浪潮观察 | 极客公园",
+      "url": "https://mainssl.geekpark.net/api/v1/columns/304",
+      "format": "geekpark-column"
+    },
+    "publisher-jike-ai": {
+      "title": "即刻 - AI探索站",
+      "url": "https://m.okjike.com/topics/63579abb6724cc583b9bba9a",
+      "format": "jike-topic"
+    },
+    "publisher-latepost": {
+      "title": "晚点 - 最新报道",
+      "url": "https://www.latepost.com/site/index",
+      "format": "latepost"
+    },
+    "publisher-ben-evans-essays": {
+      "title": "Essays - Benedict Evans",
+      "url": "https://www.ben-evans.com/benedictevans?format=rss"
+    },
+    "publisher-linux-do": {
+      "title": "前沿快讯 - LINUX DO",
+      "url": "https://linux.do/c/news/34.rss"
+    },
+    "publisher-geekpark-74": {
+      "title": "极客早知道 | 极客公园",
+      "url": "https://mainssl.geekpark.net/api/v1/columns/74",
+      "format": "geekpark-column"
+    },
+    "publisher-claude-dev": {
+      "title": "Claude Dev Blog",
+      "url": "https://claude.dev/rss.xml",
+      "articleSelector": ".prose",
+      "articleHosts": [
+        "claude.dev"
+      ]
+    },
+    "publisher-noahpinion": {
+      "title": "Noahpinion",
+      "url": "https://www.noahpinion.blog/feed"
+    },
+    "publisher-works-in-progress": {
+      "title": "Works in Progress RSS Feed",
+      "url": "https://worksinprogress.co/rss.xml",
+      "articleSelector": "article",
+      "articleHosts": [
+        "worksinprogress.co",
+        "www.worksinprogress.co",
+        "worksinprogress.org",
+        "www.worksinprogress.org"
+      ]
+    },
+    "publisher-chinatalk": {
+      "title": "ChinaTalk",
+      "url": "https://www.chinatalk.media/feed"
+    },
+    "publisher-asterisk": {
+      "title": "Asterisk Magazine",
+      "url": "https://asteriskmag.com/feed",
+      "articleSelector": ".content-blocks",
+      "articleHosts": [
+        "asteriskmag.com",
+        "www.asteriskmag.com"
+      ]
+    },
+    "publisher-construction-physics": {
+      "title": "Construction Physics",
+      "url": "https://www.construction-physics.com/feed"
+    },
+    "publisher-experimental-history": {
+      "title": "Experimental History",
+      "url": "https://www.experimental-history.com/feed"
+    },
+    "publisher-marginal-revolution": {
+      "title": "Marginal Revolution",
+      "url": "https://marginalrevolution.com/feed"
+    },
+    "publisher-astral-codex-ten": {
+      "title": "Astral Codex Ten",
+      "url": "https://www.astralcodexten.com/feed"
+    }
+  },
+  "RSSHUB_ROUTES": {
+    "hub-mingchikuo": {
+      "path": "/twitter/user/mingchikuo",
+      "filterTitle": "，"
+    },
+    "hub-anthropic-research": {
+      "path": "/anthropic/research"
+    },
+    "hub-karpathy": {
+      "path": "/twitter/user/karpathy"
+    },
+    "hub-markgurman": {
+      "path": "/twitter/user/markgurman"
+    },
+    "hub-andrewng": {
+      "path": "/twitter/user/AndrewYNg"
+    },
+    "hub-nyt-upshot": {
+      "path": "/nytimes/fulltext/theupshot"
+    },
+    "hub-nyt-dealbook": {
+      "path": "/nytimes/fulltext/dealbook"
+    },
+    "hub-initium": {
+      "path": "/theinitium/channel/latest/zh-hant"
+    },
+    "hub-caixin-home": {
+      "path": "/caixin/article",
+      "fullText": true
+    },
+    "hub-infzm-hot": {
+      "path": "/infzm/hot"
+    },
+    "hub-nyt-homepage": {
+      "path": "/nytimes/fulltext/homepage"
+    },
+    "hub-caixin-weekly": {
+      "path": "/caixin/channel/weekly",
+      "fullText": true
+    }
+  }
+}

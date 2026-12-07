@@ -40,3 +40,5 @@ jobs:
       - run: npm test
       - run: node --test *.test.mjs
       - run: npx wrangler deploy --dry-run --config wrangler.example.jsonc
+      - run: python3 -m unittest discover -s tests
+        working-directory: deploy/serverless/runtime

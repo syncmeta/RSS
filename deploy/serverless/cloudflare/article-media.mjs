@@ -76,7 +76,9 @@ export async function rewriteArticleMedia(pipeline, entries, homepage, publicOri
   const fields = imageFields(entries,homepage,false,true);
   const urls = [...new Set(fields.flatMap(field=>field.refs.map(ref=>ref.href)))];
   const rows = urls.length ? await pipeline.sql(
-    "SELECT url,object_key FROM dp_media WHERE state='done' AND url IN (SELECT value FROM json_each(?))",
+    `SELECT m.url,m.object_key FROM json_each(?) AS urls
+     CROSS JOIN dp_media m ON m.url=urls.value
+     WHERE m.state='done'`,
     JSON.stringify(urls)) : [];
   const keys = new Map(rows.map(row=>[row.url,row.object_key]));
   let changed = false;

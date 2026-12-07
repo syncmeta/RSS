@@ -78,6 +78,31 @@ test('bounded cron, backpressure, credential rotation and private reader contrac
   assert.equal(withIconPage.icon,undefined);
   assert.equal(withIconPage.logo,undefined);
   assert.equal(withIconPage.entry.id,root.entry.id);
+  const archiveEnv={...env,TASK_ROLE:'archive',DAILY_JOB_LIMIT:'1200'};
+  for(const pending of await p.sql("SELECT object_key FROM dp_archive WHERE state='ready'")) {
+    clock+=60000;
+    assert.equal((await runTick(tick(),archiveEnv,deps)).verified,true,pending.object_key);
+  }
+  const retryBody='Recover an archive that exceeded the original retry limit';
+  const retryHash=await hash(retryBody),retryKey='o/'+retryHash;
+  await p.put(retryKey,retryBody);
+  await p.sql("INSERT INTO dp_archive(object_key,sha256,state,attempts,error) VALUES(?,?,'dead',5,'retry')",retryKey,retryHash);
+  await p.sql("INSERT INTO dp_archive(object_key,sha256,state,error) VALUES(?,?,'dead','denied')",'o/'+ 'a'.repeat(64),'a'.repeat(64));
+  const outage={...deps,cosFetch:async()=>{throw Error('network outage');}};
+  for(const delay of [32,60,60]) {
+    clock+=60000;
+    const failed=await runTick(tick(),archiveEnv,outage);
+    assert.equal(failed.error,'retry');
+    const [row]=await p.sql('SELECT state,next_ms FROM dp_archive WHERE object_key=?',retryKey);
+    assert.equal(row.state,'ready');
+    assert.equal(row.next_ms,clock+delay*60000);
+    clock+=60000;
+    assert.equal((await runTick(tick(),archiveEnv,outage)).idle,true);
+    clock=row.next_ms-60000;
+  }
+  clock+=60000;
+  assert.equal((await runTick(tick(),archiveEnv,deps)).verified,true);
+  assert.deepEqual(await p.sql("SELECT state,error FROM dp_archive WHERE error='denied'"),[{state:'dead',error:'denied'}]);
   const anon=await worker.fetch(new Request('https://private.invalid/'));assert.equal(anon.status,404);assert.equal(await anon.text(),'');
   receipt.scheduler={disabled_zero_source_calls:true,missing_control_defaults_paused:true,d1_pause_stops_new_io:true,disabled_feed_skipped:true,duplicate_tick_deduped:true,four_hour_due_time_respected:true,archive_denial_preserves_reader:true,backpressure_stops_fetch:true,rotated_slot_B_signs:true,no_master_key_or_oauth_assumption:true,scope_mismatch_rejected:true,source_failure_keeps_last_success:true,paused_feed_retry_skipped:true,one_nightly_backup_sealed:true,daily_cap_prevents_source_io:true,reader_get_head_304_bad_token_no_store:true,public_admin_surface_404:true};
   if(process.env.SCHEDULER_RECEIPT_PATH)await writeFile(process.env.SCHEDULER_RECEIPT_PATH,JSON.stringify(receipt,null,2)+'\n',{mode:0o600});console.log(JSON.stringify(receipt));
