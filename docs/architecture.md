@@ -1,51 +1,151 @@
-# 架构和数据流
+# 自托管 RSS 处理与发布架构
 
-Cloudflare 是加工端，COS 是阅读端。只读的 Atom 地址可以走 EdgeOne，DNS 可由 ESA 或其他权威 DNS 服务管理。
+这份文档面向想自建、迁移或复用其中一部分的人。核心设计是让后台异步地抓取、加工和发布，阅读器只请求已经生成的 Atom。调度器、翻译服务、对象存储和 CDN 都有独立的职责，可以按来源、流量和运维条件选择。
+
+## 系统全貌
 
 ```mermaid
 flowchart LR
-  A[原站和公开接口] --> P[Cloudflare 处理 Worker]
-  H[私有 RSSHub Worker] --> P
-  M[Email Routing 和 KV] --> P
-  C[Cron 和 Durable Object Alarm] --> P
-  P <--> D[D1 队列和索引]
-  P <--> R[私有 R2]
-  P <--> T[可选译文执行器]
-  P --> S[广州 COS]
-  S --> E[阅读域名或 EdgeOne]
-  E --> U[Reeder]
+    RSS[原生 RSS 和 Atom] --> W[抓取与规范化]
+    WEB[原站页面与 RSSHub] --> W
+    MAIL[邮件入口] --> W
+    TIMER[定时器] --> W
+    W --> STATE[(状态库)]
+    W --> STAGE[(私有工作存储)]
+    STATE --> T[可选翻译与图片任务]
+    STAGE --> T
+    T --> STATE
+    T --> STAGE
+    STATE --> P[归档与 Feed 发布器]
+    STAGE --> P
+    P --> PRIVATE[(私有归档对象)]
+    P --> READ[(可读的成品对象)]
+    READ --> HTTP[HTTPS 阅读域名与可选 CDN]
+    HTTP --> CLIENT[Reeder 等阅读器]
 ```
 
-## 抓取和翻译
+| 组件 | 职责 | 本仓库实现 |
+| --- | --- | --- |
+| 抓取和适配 | 按源获取内容并规范化条目 | Workers、原站适配器、私有 RSSHub、可选 Browser Run 和 Email Routing |
+| 调度 | 领取到期任务，限制并发与重试 | Cron、Durable Objects、D1 任务表 |
+| 状态库 | 保存源、条目、版本、队列及成品映射 | D1，可用 SQLite 的数据模型作为参考 |
+| 私有工作存储 | 保存正文、译文、快照和译文分段进度 | R2，正文及快照按 SHA-256 寻址 |
+| 发布器 | 校验归档，生成并更新一个源的 Atom | 处理 Worker 和对象存储适配器 |
+| 阅读入口 | 为阅读器提供稳定的 HTTPS URL | 对象存储直接提供对象，或经静态入口、CDN 对外读取 |
 
-- 抓取 Cron 每两分钟唤醒任务，每个源默认约四小时检查一次。已有 ETag 或 Last-Modified 时使用条件请求。源头没有更新时继续提供当前成品。
-- 源可以是原站 RSS/Atom、网页适配器、受限的 RSSHub 路由或专用邮箱。LINUX DO 可用 Browser Run 读取固定的官方频道 RSS。部分适配器按公开链接补抓正文，只能获得摘要时保留实际取得的内容。
-- RSSHub 以 Worker Service Binding 调用，每个路由在 SQLite Durable Object 内执行。仓库的 Workers 构建只包含配置所需的路由，扩展时需改入口清单和注册的路由。
-- `original` 发布原文，`translate` 等译文通过校验并完成归档后发布。译文沿用条目 ID 与署名，保留正文链接、图片、列表、标题、表格和代码。有待处理任务时，定时翻译由 Durable Object Alarm 每四分钟检查，遇订阅用量限制时延后再试。
+读端每次刷新只涉及成品对象。后台暂时处理失败时，只要读端和上一份成品可用，阅读器仍能继续读到上次已发布的版本。
 
-## 存储和发布
+## 从订阅源到成品
 
-| 位置 | 保存内容 |
+### 1. 抓取和条目身份
+
+每个来源有一个 `source_ref`，用于选择对应的抓取器和发布模式。订阅句柄标识本地订阅，Atom 条目 ID 标识文章。已有订阅迁移时保留这些标识与阅读地址，后续补译、修改署名或替换图片可以更新原条目。
+
+优先读取原站提供的 RSS 或 Atom。缺少合适的 Feed 时，可以调用私有 RSSHub、使用网页适配器或接收发布者邮件。少数需要浏览器的来源可单独启用 Browser Run。原站只提供摘要时，成品以实际取得的内容为准。
+
+抓取器读取上游的 ETag 和 Last-Modified，后续轮次可以用条件 GET。条目规范化后，系统用原始条目 ID 识别同一篇文章，再用内容哈希识别版本。新对象先写到私有工作存储，然后用 D1 批次登记文章、正文版本、快照和后续任务。推进快照头时检查任务租约和版本，避免早启动的抓取覆盖更新结果。
+
+### 2. 原文、翻译和图片
+
+| 模式或任务 | 处理方式 |
 | --- | --- |
-| D1 | 订阅及成品映射、文章 ID、正文版本、抓取、翻译和归档状态、图片与历史索引 |
-| 私有 R2 | 正文、译文及快照暂存和备份，按内容 SHA-256 寻址 |
-| 广州 COS 私有前缀 | 正文、译文、归档快照和运维备份 |
-| 广州 COS `feeds/` | 可读的 gzip Atom、按内容去重的图片和静态图标页面 |
+| `original` | 源站快照通过归档校验后发布原文 |
+| `translate` | 译文与原文版本关联，归档可用后增量发布。已有条目可继续使用上一份已发布译文 |
+| 图片归档 | 扫描正文中允许获取的图片，校验类型并按内容去重，写入可读的图片对象，再替换 Atom 中已保存图片的链接 |
+| 来源图标和署名 | 使用配置的 Atom 元数据，或使用带 favicon 的静态主页。使用原始署名，缺失时可按来源配置补充显示名 |
 
-归档和发布 Cron 每分钟唤醒。网络故障会退避重试，间隔最高一小时，权限错误和校验失败会记录为待处理故障。发布时对译文和图片走索引查询，避免扫描整张表。成品写入后会读回校验。
+翻译输出应保留标题层级、链接、图片、列表、表格和代码等正文结构。本仓库的可选执行器按需分段，对返回结果做结构校验，并保存已完成片段。响应中断或结构无法确认时，任务可以进入 `uncertain`，保留原因并等待复核。个人授权与发布凭证分别存放，译文写回走私有入口。
 
-每个成品以 `feeds/<随机值>.atom` 发布，URL 本身具备读取权限。原地址由私有 OPML 分发，日常更新沿用同一读端 URL 和条目 ID。`rel="self"` 使用实际阅读地址，`rel="alternate"` 使用来源主页或用于读取 favicon 的自有静态页面。动态 Atom 使用 ETag 和条件请求，内容寻址的静态图片可长时间缓存。
+### 3. 发布和阅读
 
-历史可以在隔离索引中保留。需要让 Reeder 拉取全量时，可以在短时间内切换同一批 Atom 对象，确认读取后恢复日常大小，避免每次同步全历史。[运维步骤](operations.md)
+```mermaid
+sequenceDiagram
+    participant S as 上游来源
+    participant W as 处理 Worker
+    participant Q as 状态库与工作存储
+    participant A as 归档与阅读存储
+    participant C as 阅读器
+    W->>S: 读取 Feed 或页面
+    S-->>W: 返回新内容或 304
+    W->>Q: 登记正文版本、快照和任务
+    opt 此来源启用翻译
+        W->>Q: 保存通过校验的译文
+    end
+    W->>A: 写入并核验私有归档对象
+    W->>Q: 读取可发布的版本和图片索引
+    W->>A: 写入 gzip Atom 并读回核验
+    C->>A: 请求固定地址，可携带 If-None-Match
+    A-->>C: 返回 Atom 或 304
+```
 
-## 实现入口
+发布器根据抓取快照、已归档译文和图片索引生成成品。重新发布前会检查快照头、历史指针及译文和图片版本。库里分别保存“最近抓到的快照”和“已经发布的成品”，排查延迟时可以进一步定位到抓取、翻译、归档或发布。
 
-| 函数或类 | 用途 |
+本实现将日常 Feed 写到 `feeds/<随机值>.atom`。成品快照按内容寻址进入归档队列，写入阅读路径时再加入指向实际订阅地址的 `rel="self"`。Feed 的 `rel="alternate"` 指向原站或自建图标页。长历史保存在归档中，日常 Feed 保持适合阅读器重复同步的体积。
+
+## 数据和对象布局
+
+| 数据 | 实现中的位置 | 变化方式 |
+| --- | --- | --- |
+| 订阅和上游状态 | `dp_feed`、`dp_job` | 保存来源、读端能力值、最新快照、上游缓存标识和到期时间 |
+| 文章与正文版本 | `dp_item`、`dp_revision` | 条目 ID 保持稳定，同一条内容改变时记录新版本 |
+| 来源快照及成品映射 | `dp_snapshot`、`dp_publication`、`dp_history` | 快照按版本保存，当前抓取头、发布头和历史指针独立推进 |
+| 翻译、归档和图片任务 | `dp_translation`、`dp_archive`、`dp_media` 等 | 记录任务状态、重试结果和对象键 |
+| 正文、译文和快照对象 | 私有工作存储及归档中的 `o/<sha256>` | 按内容寻址，相同内容可复用；读回时可校验摘要 |
+| Feed 和图片 | 阅读端的 `feeds/` | 一个源的 Atom 使用固定路径更新，图片用内容派生的路径发布 |
+
+Feed 的随机路径相当于读取凭证。生成的 OPML、包含映射的数据库备份和运行凭据放在私有环境。阅读侧只开放成品对象所需的读取权限。图片写权限、归档读写权限和阅读侧访问权限可以按前缀或存储桶划分。配置 CDN、访问日志和监控时，也应按凭据处理完整订阅 URL。
+
+## 存储与分发怎么选
+
+对于小规模部署，工作存储、归档和阅读出口可以从一个服务起步。需要独立备份或迁移时，再将私有副本放到单独的权限和故障域中。按读者所在地、回源流量、请求次数、历史保留时间和运维能力选服务。
+
+| 选项 | 适用情形 | 接入方式 |
+| --- | --- | --- |
+| 对象存储直接提供阅读域名 | 已有对象存储，读者少，希望路径简单 | 设置私有归档权限与成品读取权限，配置 HTTPS 自定义域名 |
+| 对象存储加 CDN | 读者分布较广，或图片重复读取多 | CDN 只代理阅读路径，动态 Feed 按源站 ETag 重新验证，静态图片可长缓存 |
+| 静态站点作为阅读出口 | 已有静态托管，希望复用域名与访问控制 | 发布器上传生成的 Atom 和图片，后台仍单独保管原文、译文和状态 |
+| 单机或自托管对象存储 | 已有长期维护的机器或存储服务 | 可用 SQLite 和定时任务复现调度模型，使用静态服务器或自托管对象服务交付成品 |
+
+本仓库的后端代码以腾讯云 COS 为归档与发布适配器，R2 为私有工作存储。R2、Amazon S3、阿里云 OSS 或自托管 MinIO 都可以按上面的分工评估。使用其他后端时需替换对象存储适配器及对应的权限和备份配置，随后验证写入、回读、条件请求和恢复。现有部署指南保留了一套可以直接照做的[参考实现](../deploy/serverless/README.md)。
+
+### 替换存储时保留的约定
+
+- **接入位置**。参考 [`archiveClient`](../deploy/serverless/cloudflare/credentials.mjs) 创建自己的适配器。归档侧调用 `deliver` 和 `verify`，阅读侧调用 `publishFeed` 和 `publishMedia`。切换后端时也要调整备份脚本的写入与读回配置。
+- **私有归档**。支持按键读取和写入，已存在对象可重复核验。确认写入成功以读回内容和摘要为依据，签名和上传响应校验按服务实现。
+- **成品发布**。支持用完整对象更新稳定路径，为 Atom 设置正确的 `Content-Type` 和 gzip 元数据。阅读入口应支持 `GET`、`HEAD`、ETag 和 `If-None-Match`。迁移时可复用阅读域名与对象路径，原 OPML 无需随后台供应商一起更换。
+- **缓存**。动态 Atom 可采用 `private, max-age=0, must-revalidate`，避免阅读器反复下载未改变的成品。按内容命名的图片适合长期缓存。CDN 的缓存键应包含完整路径，配置后实际验证有内容时返回 `200`、版本未变时返回 `304`。
+- **权限**。替换后验证匿名请求无法读到正文归档、数据库导出和列表。需要用户级权限、撤权或共享订阅时，可在读取侧加入合适的鉴权入口，并先确认目标阅读器支持其认证方式。
+
+## 调度、故障和运维
+
+仓库示例的抓取 Cron 每两分钟唤醒一次，从队列取一个到期来源，每个源默认约四小时检查一次。归档与发布每分钟检查一次。启用的翻译由 Durable Object Alarm 每四分钟检查待处理任务，遇到模型用量限制时延后。实际从上游到阅读器的延迟还取决于队列长度、归档状态和阅读器自己的轮询频率。
+
+| 问题 | 当前处理 | 运维时先看什么 |
+| --- | --- | --- |
+| 上游返回 `304` | 复用已验证快照 | 上游缓存标识与本地快照 |
+| 上游限流、超时或改版 | 网络问题退避重试，解析或授权失败保留诊断 | `dp_job` 与对应来源适配器 |
+| 翻译排队或输出不完整 | 发布已归档的译文，其他任务等待补齐或复核 | `dp_translation` 与原文版本 |
+| 对象存储网络错误 | 归档任务继续退避重试；持续失败时可告警 | `dp_archive`、`dp_scheduler_status` 和积压任务数 |
+| 权限或完整性校验失败 | 保留任务和原因以便人工处理 | 存储权限、对象存在性、摘要和归档状态 |
+| 阅读器正常但更新慢 | 分别检查最新源快照与已发布成品，再看读取缓存 | `dp_feed.head`、`dp_publication` 与读端的新鲜度 |
+
+容量规划以完整一天的实际数据为准。可以分别衡量抓取请求、数据库读写行数、译文队列、图片流量、CDN 回源和存储增长，再决定是否加快频率或拆分任务。项目通过条件请求、内容去重、索引查询、增量发布减少日常消耗，历史导入可单独测量和处理。[用量与告警](operations.md)
+
+## 备份、迁移与历史
+
+日常处理保存内容对象；定时备份还应保留数据库里的订阅映射、快照头、译文和图片索引。原生 D1 导出工具能将数据库副本写到两个私有存储并核对 SHA-256。恢复先在隔离库验证一个真实订阅能还原相同地址、条目 ID 和成品，再决定生产如何切换。部署参数和个人授权凭据按各自的生命周期保管。
+
+迁移可按三个阶段做。先用一个原文源跑通读取与发布，再对照旧 OPML 和文章导出归并历史，最后启用翻译、图片及定时备份。固定订阅域名、随机路径和 Atom 条目 ID 后，可以逐个更换后端。全量历史可临时写到原订阅路径，确认阅读器读取完成后再恢复日常大小。[历史与恢复步骤](operations.md)
+
+## 在代码里从哪读起
+
+| 函数或类 | 模块与用途 |
 | --- | --- |
-| [`normalizePublisherFeed`](../deploy/serverless/cloudflare/publisher-feed.mjs) | 解析原站列表和正文，转成条目 ID 稳定的 Atom |
-| [`runTick`](../deploy/serverless/cloudflare/scheduler.mjs) | 处理定时抓取、归档和发布的状态与额度 |
-| [`PersonalRssAlarm` / `FeedRefresh`](../deploy/serverless/cloudflare/alarm-worker.mjs) | 执行定时翻译、接受私有控制面任务 |
-| [`SiwcSession`](../deploy/serverless/cloudflare/siwc-session.mjs) | 保存加密授权、轮换凭据并选择模型 |
-| [`ArchiveOutbox`](../deploy/serverless/cloudflare/cos-archive.mjs) | 按哈希归档，回读校验并重试暂时故障 |
-| [`publishNextFeed`](../deploy/serverless/cloudflare/cos-publication.mjs) | 合并正文、译文、图标与图片，更新 gzip 成品 |
-| [`rss_operations.py`](../deploy/serverless/runtime/rss_operations.py) | D1 用量、故障检查、双副本备份和恢复演练 |
+| `normalizePublisherFeed` | [publisher-feed.mjs](../deploy/serverless/cloudflare/publisher-feed.mjs)，规范化原站列表和正文 |
+| `Pipeline` | [pipeline.mjs](../deploy/serverless/cloudflare/pipeline.mjs)，处理条目身份、快照、任务领取与持久化 |
+| `runTick` | [scheduler.mjs](../deploy/serverless/cloudflare/scheduler.mjs)，调度抓取、归档和发布 |
+| `PersonalRssAlarm`、`FeedRefresh` | [alarm-worker.mjs](../deploy/serverless/cloudflare/alarm-worker.mjs)，运行定时和私有控制面任务 |
+| `SiwcSession` | [siwc-session.mjs](../deploy/serverless/cloudflare/siwc-session.mjs)，管理可选的加密授权、续期和模型选择 |
+| `ArchiveOutbox`、`CosArchive` | [cos-archive.mjs](../deploy/serverless/cloudflare/cos-archive.mjs)，归档队列及当前存储适配器 |
+| `publishNextFeed` | [cos-publication.mjs](../deploy/serverless/cloudflare/cos-publication.mjs)，合并正文、译文、图标和图片并发布 |
+| `rss_operations.py` | [运行工具](../deploy/serverless/runtime/rss_operations.py)，实际用量、故障检查、备份和恢复演练 |

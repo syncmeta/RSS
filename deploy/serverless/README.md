@@ -1,10 +1,10 @@
-# Cloudflare 与广州 COS 部署
+# Serverless 部署示例
 
-`cloudflare/alarm-worker.mjs` 是后台入口。Cloudflare 定时抓取、翻译和归档。D1 保存索引和队列，R2 和广州 COS 保存正文、译文及快照。Reeder 通过阅读域名从 COS 读取成品。[架构和数据流](../../docs/architecture.md)
+这里以 Cloudflare 和腾讯云 COS 为例，使用仓库现有的配置和存储适配器。`cloudflare/alarm-worker.mjs` 是后台入口，D1 保存索引和队列，R2 与 COS 保存正文、译文及快照，阅读器通过 HTTPS 读取成品。其他运行环境和存储后端的选型与接入约定见[详细架构](../../docs/architecture.md)。
 
 ## 用一个原文源跑通
 
-准备 Node.js 24、Cloudflare 账号、腾讯云广州 COS 私有桶和阅读域名。在 Cloudflare 创建 D1 数据库 `rss-state` 和私有 R2 桶 `rss-archive-staging`，记录数据库 ID。COS 桶保持私有，按示例关闭版本控制。阅读域名可以直接绑定 COS，也可以按下文接 EdgeOne。
+准备 Node.js 24、Cloudflare 账号、COS 私有桶和阅读域名。在 Cloudflare 创建 D1 数据库 `rss-state` 和私有 R2 桶 `rss-archive-staging`，记录数据库 ID。示例的 COS 适配器使用 `ap-guangzhou`，桶保持私有并关闭版本控制。阅读域名可以直接绑定 COS，也可以按下文接 EdgeOne。
 
 ```sh
 cd deploy/serverless/cloudflare
@@ -40,7 +40,7 @@ npx wrangler secret put ARCHIVE_KEY_A --config wrangler.local.jsonc
 
 ## 配置阅读域名和 CDN
 
-直接回源时，在 COS 配置 HTTPS 自定义域名并按控制台给出的地址设置 CNAME。使用 EdgeOne 时，在 EdgeOne 添加同一个阅读域名，用广州 COS 桶域名作为 HTTPS 源站，把权威 DNS 上的 CNAME 指向 EdgeOne 分配的目标。权威 DNS 若使用 ESA，选择仅 DNS 解析，使读取只经过 EdgeOne 一层代理。
+直接回源时，在 COS 配置 HTTPS 自定义域名并按控制台给出的地址设置 CNAME。以 EdgeOne 为例，在 CDN 上添加阅读域名，用 COS 桶域名作为 HTTPS 源站，再把权威 DNS 上的 CNAME 指向 CDN 分配的目标。权威 DNS 若使用 ESA，选择仅 DNS 解析，使读取只经过一层代理。
 
 让成品 `*.atom` 按源站缓存头重新验证。内容寻址的图片、图标和其他静态对象可以长时间缓存。分别检查匿名归档返回 `403`、有效成品返回 `200`、条件读取返回 `304`，以及静态对象重复请求的缓存状态。私有读端地址按访问凭据保管。
 
